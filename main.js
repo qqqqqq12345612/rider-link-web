@@ -1,0 +1,273 @@
+'use strict';
+const el=id=>document.getElementById(id);
+const say=t=>{el('note').textContent=t};
+const nap=n=>new Promise(res=>setTimeout(res,n));
+const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+const text=u=>new TextDecoder().decode(u);
+let file=null,asGuest=false,task=null;
+const originPath=location.origin+location.pathname.replace(/index\.html$/,'');
+const manifest=Promise.all(['index.json','room.js','room.css','panel.html'].map(async n=>{
+ const res=await fetch('./'+n);if(!res.ok)throw Error('组件加载失败，请刷新页面。');
+ return [n,n==='index.json'?await res.json():await res.text()];
+})).then(Object.fromEntries);
+manifest.catch(()=>say('加载网页组件失败，请刷新页面。'));
+function inviteCode(s){
+ try{
+   const u=new URL(s.trim());
+   if(u.origin!==location.origin||u.pathname.replace(/index\.html$/,'')!==location.pathname.replace(/index\.html$/,''))return null;
+   const m=u.hash.match(/^#join=(rl-[0-9a-f]{32})\.([0-9a-f]{32})$/);return m&&{id:m[1],pass:m[2]};
+ }catch{return null}
+}
+function mode(guest){
+ if(task)return;
+ asGuest=guest;say('');
+ el('make').setAttribute('aria-selected',!guest);el('join').setAttribute('aria-selected',guest);
+ el('asGuest').hidden=!guest;el('name').placeholder=guest?'好友':'房主';
+ el('fileTitle').textContent=guest?'本地 r10 网页版 · 可跳过':'选择本地 r10 网页版';
+ el('start').textContent=guest?'进入好友房间　↗':'创建好友房间　↗';
+ el('invHint').textContent=inviteCode(el('invite').value)?'已识别邀请，点下方按钮加入。':'请粘贴本网页版生成的完整链接。';
+ el('where').hidden=guest;
+ if(!file)el('chosen').textContent=guest?'从房主按需读取，或选择本地文件':'选择 HTML 文件';
+}
+function syncHash(){
+ if(task)return;
+ if(location.hash.startsWith('#join='))el('invite').value=location.href;
+ mode(!!location.hash);
+}
+el('join').onclick=()=>mode(true);el('make').onclick=()=>mode(false);
+el('invite').oninput=()=>{el('invHint').textContent=inviteCode(el('invite').value)?'已识别邀请。':'请使用本网页版生成的完整链接。'};
+el('game').onchange=()=>{
+ const f=el('game').files[0];if(!f)return;
+ file=null;el('game').value='';
+ if(f.size!==408199283){mode(asGuest);say('请选择 r10 原版网页文件，大小应为 408,199,283 字节。');return}
+ file=f;el('chosen').textContent=f.name;say('');
+};
+syncHash();window.addEventListener('hashchange',syncHash);
+function status(title,detail=''){el('status').textContent=title;el('progress').textContent=detail}
+function finish(message){
+ const t=task;task=null;
+ if(t){
+   clearInterval(t.beat);clearTimeout(t.limit);
+   try{t.worker?.terminate();t.peer?.destroy()}catch{}
+   if(t.io)cancelIO(t,'房间已结束');
+ }
+ el('play').hidden=true;el('play').replaceChildren();el('main').hidden=false;
+ el('wait').hidden=true;el('form').hidden=false;window.riderPort=null;
+ say(message||'已返回大厅。');
+}
+function fail(t,message){if(task===t)finish(message)}
+el('cancel').onclick=()=>finish('已取消。');
+window.addEventListener('pagehide',()=>{if(task)finish('已离开房间。')});
+function guard(t){if(t!==task)throw Error('该房间已结束。')}
+const errorText='未能建立直连。请确认房主仍在线，或切换网络。若网络不允许直连，可改用原来的 Windows 中继模式。';
+const config={config:{iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]}};
+async function signal(t){
+ if(!window.Peer)throw Error('连接组件加载失败，请刷新网页。');
+ t.peer=new Peer(t.guest?'rg-'+token():t.id,config);
+ t.peer.on('error',e=>{
+   if(t.conn?.open||task!==t)return;
+   fail(t,e.type==='peer-unavailable'?'找不到房间，链接可能已过期。请向房主要一条新邀请。':errorText)
+ });
+ t.peer.on('disconnected',()=>{
+   if(t===task&&!t.conn?.open&&t.peer&&!t.peer.destroyed){
+     try{t.peer.reconnect()}catch{fail(t,'信令服务断开，请重新创建房间。')}
+   }
+ });
+ if(!t.guest)t.peer.on('connection',c=>accept(t,c));
+ await new Promise((yes,no)=>{
+   const timer=setTimeout(()=>no(Error('信令服务没有响应，请稍后重试。')),22000);
+   t.peer.once('open',()=>{clearTimeout(timer);yes()});
+ });
+ guard(t);
+ if(!t.guest)return;
+ status('正在连接房主','邀请只在房主开房期间有效。');
+ const c=t.peer.connect(t.id,{serialization:'raw',reliable:true});
+ await new Promise((yes,no)=>{
+   const timer=setTimeout(()=>no(Error(errorText)),26000);
+   c.on('open',()=>{c.dataChannel.binaryType='arraybuffer';c.send(JSON.stringify({auth:t.pass}))});
+   c.on('data',d=>{
+     if(t!==task)return;
+     if(t.conn){message(t,d);return}
+     if(typeof d!=='string')return;
+     try{
+       const a=JSON.parse(d);
+       if(a.ok){clearTimeout(timer);bind(t,c);yes()}
+       else if(a.deny){clearTimeout(timer);no(Error('房间已满或邀请无效。'))}
+     }catch{}
+   });
+ });
+}
+function accept(t,c){
+ if(task!==t)return c.close();
+ const end=setTimeout(()=>{if(t.conn!==c)c.close()},12000);
+ c.on('open',()=>{c.dataChannel.binaryType='arraybuffer'});
+ c.on('data',d=>{
+   if(task!==t)return;
+   if(t.conn===c){message(t,d);return}
+   let auth;try{if(typeof d==='string'&&d.length<150)auth=JSON.parse(d).auth}catch{}
+   if(t.conn||auth!==t.pass){
+      try{c.send(JSON.stringify({deny:true}));setTimeout(()=>c.close(),250)}catch{}return;
+   }
+   clearTimeout(end);bind(t,c);
+   c.send(JSON.stringify({ok:true}));
+ });
+}
+function bind(t,c){
+ t.conn=c;t.last=performance.now();
+ c.on('close',()=>fail(t,'另一位车手已离开或直连中断。请重新开房。'));
+ c.on('error',()=>fail(t,'直连中断，请重新开房。'));
+ t.beat=setInterval(()=>{
+    if(t!==task)return;
+    if(performance.now()-t.last>35000)return fail(t,'好友连接超时，房间已关闭。');
+    send(t,{ping:performance.now()});
+ },800);
+}
+function send(t,data){
+ if(task!==t||!t.conn?.open)return;
+ try{t.conn.send(JSON.stringify(data))}catch{fail(t,'连接已断开。')}
+}
+function bytesRange(t,key){
+ if(key===':first')return [0,t.spec.first];
+ if(key===':last')return [t.spec.last,t.spec.size];
+ const v=Object.hasOwn(t.spec.files,key)?t.spec.files[key]:null;
+ if(!Array.isArray(v))throw Error('未知游戏资源。');
+ return v;
+}
+async function fromDisk(t,key){
+ const [a,b]=bytesRange(t,key);
+ const part=t.file.slice(a,b);
+ if(key.startsWith(':'))return new Uint8Array(await part.arrayBuffer());
+ const s=atob(await part.text()),v=new Uint8Array(s.length);
+ for(let i=0;i<s.length;i++)v[i]=s.charCodeAt(i);
+ return v;
+}
+async function provide(t,req){
+ if(t.guest||t.busy||typeof req.path!=='string'||!Number.isSafeInteger(req.n)||req.n<1)return;
+ t.busy=true;
+ try{
+   const bytes=await fromDisk(t,req.path);
+   const dc=t.conn.dataChannel;
+   for(let p=0;p<bytes.length;p+=16380){
+     while(dc.readyState==='open'&&dc.bufferedAmount>320000)await nap(4);
+     if(task!==t||dc.readyState!=='open')return;
+     const a=bytes.subarray(p,p+16380),block=new Uint8Array(a.length+4);
+     new DataView(block.buffer).setUint32(0,req.n);block.set(a,4);dc.send(block.buffer);
+   }
+   send(t,{end:req.n,length:bytes.length});
+ }catch{send(t,{end:req.n,length:0})}
+ finally{t.busy=false}
+}
+function cancelIO(t,reason){
+ const old=t.io;if(!old)return;
+ clearTimeout(old.limit);t.io=null;old.no(Error(reason));
+}
+function message(t,d){
+ if(task!==t)return;
+ t.last=performance.now();
+ if(d instanceof ArrayBuffer){
+   const r=t.io;
+   if(!t.guest||!r||d.byteLength<5||d.byteLength>16384||new DataView(d).getUint32(0)!==r.n)return;
+   if(r.at+d.byteLength-4>r.data.length)return cancelIO(t,'资源校验失败。');
+   r.data.set(new Uint8Array(d,4),r.at);r.at+=d.byteLength-4;r.arm();
+   if(r.key.startsWith(':'))el('progress').textContent='正在从好友读取本局程序　'+Math.floor(r.at/r.data.length*100)+'%';
+   return;
+ }
+ if(typeof d!=='string'||d.length>4096)return;
+ let m;try{m=JSON.parse(d)}catch{return}
+ if(!m||typeof m!=='object')return;
+ if(Number.isFinite(m.ping))return send(t,{pong:m.ping});
+ if(Number.isFinite(m.pong)){
+   const ms=performance.now()-m.pong;if(ms>=0&&ms<12000){t.delays.push(ms);if(t.delays.length>11)t.delays.shift()}return;
+ }
+ if(m.ask&&!t.guest)return void provide(t,m.ask);
+ if(t.guest&&t.io&&m.end===t.io.n){
+   const r=t.io;
+   if(!m.length||m.length!==r.at||r.data.length-r.at>2)return cancelIO(t,'本局资源读取失败。');
+   t.io=null;clearTimeout(r.limit);r.yes(r.data.subarray(0,r.at));return;
+ }
+ if(!m.match)return;
+ if(t.guest)t.receive?.(m.match);
+ else t.worker.postMessage({i:1,m:m.match});
+}
+function read(t,key){
+ guard(t);
+ if(t.file)return fromDisk(t,key);
+ if(t.cache.has(key))return t.cache.get(key);
+ const job=t.queue.then(()=>new Promise((yes,no)=>{
+    guard(t);
+    const n=++t.seq,[a,b]=bytesRange(t,key);
+    const length=key.startsWith(':')?b-a:Math.ceil((b-a)*.75);
+    const r=t.io={n,at:0,key,yes,no,data:new Uint8Array(length),arm(){
+      clearTimeout(r.limit);r.limit=setTimeout(()=>{if(t.io===r)cancelIO(t,'对方的资源传输超时，请重新加入。')},30000)
+    }};
+    r.arm();send(t,{ask:{path:key,n}});
+ }));
+ t.queue=job.catch(()=>{t.cache.delete(key)});
+ t.cache.set(key,job);return job;
+}
+async function verified(t,key,hash){
+ const b=await read(t,key);const digest=await crypto.subtle.digest('SHA-256',b);
+ const h=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+ if(h!==hash)throw Error('原版文件不匹配或不是指定的 r10 网页版，已停止运行。');
+ return text(b);
+}
+function launch(t,html,files){
+ guard(t);
+ const invited=originPath+'#join='+t.id+'.'+t.pass;
+ const port=window.riderPort={
+   level:t.level,url:invited,
+   rtt(){return t.delays.length?t.delays.slice().sort((a,b)=>a-b)[Math.floor(t.delays.length/2)]:null},
+   quality(){return ['流畅','标准','高清'][t.level]},
+   read:async(path,o={})=>{
+     if(!path.startsWith('./media/'))throw Error('不支持的资源。');
+     if(o.signal?.aborted)throw new DOMException('Aborted','AbortError');
+     const data=await read(t,path.slice(8));
+     return new Response(data,{headers:{'Content-Type':path.endsWith('.mp4')?'video/mp4':path.endsWith('.mp3')?'audio/mpeg':'application/octet-stream'}});
+   },
+   send:m=>{
+     if(t!==task)return;
+     if(t.guest)send(t,{match:m});else t.worker.postMessage({i:0,m});
+   },
+   finish:msg=>setTimeout(()=>fail(t,msg),60),
+   listen:fn=>{
+     t.receive=fn;
+     clearTimeout(t.limit);
+     el('play').hidden=false;el('main').hidden=true;
+     document.querySelector('iframe')?.focus();
+     port.send({type:'entered',name:t.name});
+   }
+ };
+ if(!t.guest){
+   t.worker=new Worker('./match.js');
+   t.worker.onerror=()=>fail(t,'房间引擎未能启动，请刷新网页。');
+   t.worker.onmessage=({data:{i,m}})=>{if(t!==task)return;if(i===0)t.receive?.(m);else send(t,{match:m})};
+ }
+ const page=window.patchRider(html,n=>files[n],true)
+     .replace('setTimeout(()=>controller.abort(),16000)','setTimeout(()=>controller.abort(),220000)');
+ const frame=document.createElement('iframe');frame.allow='fullscreen; autoplay; clipboard-write';frame.title='好友对战';
+ frame.srcdoc=page;
+ el('play').replaceChildren(frame);
+ status('正在装配战车','保持页面在前台。加载时间取决于设备性能和房主的上传速度。');
+}
+el('start').onclick=async()=>{
+ if(task)return;
+ const invite=asGuest?inviteCode(el('invite').value):null;
+ if(asGuest&&!invite)return say('请粘贴由本网页生成的完整邀请网址。');
+ if(!asGuest&&!file)return say('请先选择电脑上已有的 r10 网页版 HTML 文件。');
+ const t=task={id:invite?.id||'rl-'+token(),pass:invite?.pass||token(),guest:asGuest,file,level:Number(el('level').value),
+   delays:[],queue:Promise.resolve(),cache:new Map(),seq:0,name:el('name').value.trim()||(asGuest?'好友':'房主')};
+ say('');el('form').hidden=true;el('wait').hidden=false;
+ t.limit=setTimeout(()=>fail(t,'装配超时。请检查网络和浏览器图形加速，重新开房。'),210000);
+ try{
+   status('正在检查版本','联机程序只接受指定 r10 版本。');
+   const files=await manifest;t.spec=files['index.json'];
+   guard(t);
+   const getCode=async()=>await verified(t,':first',t.spec.top)+await verified(t,':last',t.spec.tail);
+   let code=t.file?await getCode():null;
+   guard(t);status('正在连接信令服务','请保持本页面打开。');
+   await signal(t);guard(t);
+   if(!code){status('正在读取好友资源');code=await getCode()}
+   launch(t,code,files);
+ }catch(e){fail(t,e.message||'连接失败，请重试。')}
+};
+

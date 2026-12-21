@@ -1,0 +1,31 @@
+<section id="rr" hidden aria-label="好友对战">
+ <div class="rrSide">
+  <div class="rrHeader"><strong><i></i>骑刃王</strong><span>非官方同人试玩　/　R10</span></div>
+  <div id="rrGate">
+   <h1>好友对战</h1><p>一对一 · 三局两胜 · 仅限个人免费试玩</p>
+   <nav><button id="rrLAN" class="sel">局域网 / 私有组网</button><button id="rrWAN">异地联机</button></nav>
+   <div id="rrDirect"><p>同一 Wi-Fi 下，房主创建房间后，好友用手机扫码或在电脑上打开邀请链接。异地也可使用双方已连通的虚拟局域网。</p></div>
+   <div id="rrRelay" hidden><p>两端填写同一私有中继地址，或粘贴完整异地邀请。</p><label>中继地址<input id="rrEndpoint" autocomplete="off" spellcheck="false" placeholder="wss://你的域名/…"></label>
+    <label class="rrDirectOpt"><input id="rrFast" type="checkbox" checked> 优先直连好友，失败时自动走中继</label>
+    <small>直连会使用 Cloudflare STUN，好友可能看到你的网络地址。只和信任的人开启。</small>
+   </div>
+   <label>车手名<input id="rrName" maxlength="10" placeholder="输入昵称" autocomplete="off"></label>
+   <button class="primary" id="rrCreate">创建房间　＋</button>
+   <div class="rrRow"><input aria-label="房间码" id="rrCode" maxlength="6" placeholder="六位房间码" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="rrJoin">加入房间</button></div>
+   <div class="rrRow sub"><button id="rrSolo">返回单机首页</button><button id="rrNotice">试玩声明</button></div>
+  </div>
+  <div id="rrRoom" hidden>
+   <div class="rrRow title"><div><small>好友房　/　房间码</small><b id="rrNumber"></b></div><button id="rrLeave">离开</button></div>
+   <div id="rrPeers"><div></div><div></div></div>
+   <div id="rrPath" hidden></div>
+   <label>我的战车<select id="rrSlot"></select></label>
+   <div class="rrRow"><label>比赛场地<select id="rrStage"></select></label><label>每局时长<select id="rrSeconds"><option value="60">60 秒</option><option selected value="90">90 秒</option><option value="120">120 秒</option></select></label></div>
+   <div id="rrInvite"><img id="rrQR" alt="扫码加入当前房间"><div><select id="rrNet" aria-label="邀请所用网络"></select><input id="rrURL" aria-label="邀请链接" readonly><button id="rrCopy">复制邀请链接</button></div></div>
+   <p id="rrInfo"></p><button id="rrReady" class="primary">准备比赛</button>
+  </div>
+  <div role="status" id="rrMsg"></div>
+ </div>
+</section>
+<button id="rrOpen" hidden>好友对战　↗</button>
+<div id="rrRace" hidden><span id="rrStats"></span><button id="rrExit">退出</button></div>
+<div id="rrCover" hidden><div><strong id="rrWait"></strong><p id="rrWaitInfo"></p><button id="rrStay">继续比赛</button><button id="rrReturn">回到房间</button><button id="rrOut">解散房间</button></div></div>
