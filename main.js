@@ -5,8 +5,8 @@ const nap=n=>new Promise(res=>setTimeout(res,n));
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 const text=u=>new TextDecoder().decode(u);
 let file=null,asGuest=false,task=null;
-const originPath=location.origin+location.pathname.replace(/index\.html$/,'');
-const manifest=Promise.all(['index.json','room.js','room.css','panel.html'].map(async n=>{
+const originPath=window.riderBundle?.site||location.origin+location.pathname.replace(/index\.html$/,'');
+const manifest=window.riderBundle?Promise.resolve(window.riderBundle):Promise.all(['index.json','room.js','room.css','panel.html'].map(async n=>{
  const res=await fetch('./'+n);if(!res.ok)throw Error('组件加载失败，请刷新页面。');
  return [n,n==='index.json'?await res.json():await res.text()];
 })).then(Object.fromEntries);
@@ -14,7 +14,7 @@ manifest.catch(()=>say('加载网页组件失败，请刷新页面。'));
 function inviteCode(s){
  try{
    const u=new URL(s.trim());
-   if(u.origin!==location.origin||u.pathname.replace(/index\.html$/,'')!==location.pathname.replace(/index\.html$/,''))return null;
+   if(u.origin+u.pathname.replace(/index\.html$/,'')!==originPath)return null;
    const m=u.hash.match(/^#join=(rl-[0-9a-f]{32})\.([0-9a-f]{32})$/);return m&&{id:m[1],pass:m[2]};
  }catch{return null}
 }
@@ -238,7 +238,9 @@ function launch(t,html,files){
    }
  };
  if(!t.guest){
-   t.worker=new Worker('./match.js');
+   const localWorker=window.riderBundle?URL.createObjectURL(new Blob([window.riderBundle.worker],{type:'text/javascript'})):null;
+   t.worker=new Worker(localWorker||'./match.js');
+   if(localWorker)URL.revokeObjectURL(localWorker);
    t.worker.onerror=()=>fail(t,'房间引擎未能启动，请刷新网页。');
    t.worker.onmessage=({data:{i,m}})=>{if(t!==task)return;if(i===0)t.receive?.(m);else send(t,{match:m})};
  }

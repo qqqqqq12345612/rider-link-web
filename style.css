@@ -16,6 +16,7 @@ label{display:block;margin-top:14px;font-size:14px;color:#cfddea}input,.pick{wid
 #start,#cancel{background:linear-gradient(110deg,#ffe1a6,#ffb363);color:#302110;font-size:17px;font-weight:800;padding:12px;width:100%;border:none;margin:4px 0}
 .card .privacy{font-size:12px;color:#9db2c9;margin:12px 0 0}#note:not(:empty){padding:11px 12px;border-radius:6px;background:#ffbf6514;color:#ffd28b}
 footer{border-top:1px solid #3a5267;padding:20px 0;margin-bottom:14px}#wait{text-align:center;padding:30px 0}#wait strong{display:block;font-size:20px}#progress{min-height:44px}
+footer a{display:inline-block;padding:5px 0;color:#8fefd1;text-underline-offset:4px}
 .spinner{display:block;width:40px;height:40px;border:3px solid #344659;border-top-color:#81e7c2;border-radius:50%;margin:0 auto 16px;animation:spin 1.3s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 #play,iframe{position:fixed;inset:0;width:100%;height:100%;margin:0;border:0;background:#0c1623}
 #play[hidden]{display:block!important;visibility:hidden;pointer-events:none;z-index:-1}
