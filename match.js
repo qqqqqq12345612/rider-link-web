@@ -1,5 +1,5 @@
 'use strict';
-if(typeof riderCatalog==='undefined')importScripts('catalog.js?v=31');
+if(typeof riderCatalog==='undefined')importScripts('catalog.js?v=32');
 const catalog=riderCatalog();
 let custom=catalog.rules(),pausedAt=null;
 function restore(){

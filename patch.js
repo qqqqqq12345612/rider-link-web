@@ -26,6 +26,8 @@ function patchRider(html,read,remote=false,solo=false){
   edit('steelCity.light();pickLevel(config.level);displayVenue(chosenVenue);','steelCity.light();pickLevel(config.level);');
   edit('await get(\'home\');requireGraphics();endWatch();', "await get('home');requireGraphics();endWatch();parent.riderPort.timing('body');");
   edit("await bodies([selectedSlot(driverId),selectedSlot(rivals[driverId])]);", "await bodies([selectedSlot(driverId),selectedSlot(rivals[driverId])]);parent.riderPort.timing('scene');");
+  edit('return {startup,background,needCars,competition,play,', 'return {preview:bodies,startup,background,needCars,competition,play,');
+  html=window.tuneEngine32(html);
   const peakCode='const summit=('+window.installSummit.toString()+')(('+window.riderCatalog.toString()+')());\n';
   edit('const ARENA_KEYS=',peakCode+'const ARENA_KEYS=');
   edit('function roundRecord(winner, label) {','function roundRecord(winner, label) {summit.save(winner,label);');
@@ -96,7 +98,7 @@ function patchRider(html,read,remote=false,solo=false){
   edit('const opening=pvp?series.rounds.length===0:', 'const opening=pvp?false:');
   edit("if (pvp?.pads) {\n    finish={winner,label,record:roundRecord(winner,label)};\n    state='finish';\n    return;\n  }","if(pvp?.pads && !pvp.confirmed){arena.report(winner,label);return;}");
   edit('if(pvp && live())arena.advance();','if(pvp)arena.advance();');
-  edit('return {startup,background,needCars,competition,play,', 'return {preview:bodies,startup,background,needCars,competition,play,');
+
   edit('ox = touch && W<770 ? -.225 : -.18;', 'ox = arena?.visible()?clamp(254/W,.145,.26):touch && W<770 ? -.225 : -.18; if(arena?.visible()){fov*=W<920?1.28:1.145;}');
   edit('oy = H<=740 ? 0.13 : 0.085;', 'oy = arena?.visible()?.28:(H<=740 ? 0.13 : 0.085);');
   edit('window.ready = 1;', 'window.ready = 1;\n  arena=window.installRiderRoom();');

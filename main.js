@@ -8,7 +8,7 @@ let selected='solo',task=null;
 const originPath=window.riderBundle?.site||location.origin+location.pathname.replace(/index\.html$/,'');
 async function component(n){
  if(window.riderBundle)return window.riderBundle[n];
- const res=await fetch('./'+n+(n==='index.json'?'':'?v=31'));if(!res.ok)throw Error('组件加载失败，请刷新页面。');
+ const res=await fetch('./'+n+(n==='index.json'?'':'?v=32'));if(!res.ok)throw Error('组件加载失败，请刷新页面。');
  return n==='index.json'?res.json():res.text();
 }
 let spec=component('index.json').catch(()=>null);
@@ -38,7 +38,7 @@ window.addEventListener('resize',sizeDock);window.addEventListener('scroll',size
 function clearDock(){if(task?.dock)finish('')}
 el('dockBtn').onclick=()=>{if(task)return;mode('solo');dock=true;inspect=true;el('start').click();inspect=dock=false};
 el('dismiss31').onclick=()=>clearDock();
-el('previewBtn').onclick=()=>{if(task?.dock&&task.visible){document.body.classList.remove('dock31');el('play').removeAttribute('style');el('main').hidden=true;task.dock=false;el('play').querySelector('iframe').contentWindow.opt31?.undock();return}if(!task){mode('solo');inspect=true;el('start').click();inspect=false}};
+el('previewBtn').onclick=()=>{if(task?.dock&&task.visible){document.body.classList.remove('dock31');el('play').removeAttribute('style');el('main').hidden=true;task.dock=false;window.riderPort.dock=false;el('play').querySelector('iframe').contentWindow.opt31?.undock();return}if(!task){mode('solo');inspect=true;el('start').click();inspect=false}};
 const tabs=['solo','make','join'];
 const intro=[
  ['本地模式　 /　无需开房','单人游玩',el('summary').textContent,'开始单人游戏　→'],
@@ -157,7 +157,7 @@ async function provide(t,req){
    const dc=t.mediaReady&&t.bulk?.readyState==='open'?t.bulk:session.dataChannel;
    for(let p=0;p<bytes.length;p+=16380){
      while(dc.readyState==='open'&&task===t&&t.conn===session&&
-      (dc.bufferedAmount>(t.racing?32768:393216)||t.racing&&session.dataChannel.bufferedAmount>8192))await nap(4);
+      (dc.bufferedAmount>(t.racing?24576:393216)||t.racing&&session.dataChannel.bufferedAmount>2048))await nap(4);
      if(task!==t||t.conn!==session||dc.readyState!=='open')return;
      const a=bytes.subarray(p,p+16380),block=new Uint8Array(a.length+4);
      new DataView(block.buffer).setUint32(0,req.n);block.set(a,4);dc.send(block.buffer);
@@ -216,20 +216,53 @@ function message(t,d){
  if(t.guest)received(t,m.match);
  else t.worker.postMessage({i:1,m:m.match});
 }
+function priority32(t,key,work){
+ t.pending32??=[];
+ return new Promise((ok,bad)=>{
+   const weight=key.startsWith(':')?0:key.endsWith('.bin')?1:key.endsWith('.mp4')?3:2;
+   t.pending32.push({weight,work,ok,bad});
+   t.pending32.sort((a,b)=>a.weight-b.weight);
+   function pump(){
+     if(t.running32)return;
+     const next=t.pending32.shift();if(!next)return;
+     t.running32=true;
+     Promise.resolve().then(next.work).then(next.ok,next.bad).finally(()=>{t.running32=false;pump()});
+   }
+   queueMicrotask(pump);
+ })
+}
 function read(t,key){
  guard(t);
  if(t.file){
    if(!t.local)t.local=new Map();
-   if(t.local.has(key))return t.local.get(key);
-   const v=fromDisk(t,key);const [a,b]=bytesRange(t,key);
-   if(!key.startsWith(':')&&b-a<22000000){
-     while(t.local.size>=9)t.local.delete(t.local.keys().next().value);
-     t.local.set(key,v);v.catch(()=>t.local.delete(key));
+   if(t.local.has(key)){
+     const v=t.local.get(key);t.local.delete(key);t.local.set(key,v);return v;
    }
+   // Deduplicate in-flight disk and base64 work. Count decoded bytes, not files.
+   const v=fromDisk(t,key);
+   t.local.set(key,v);
+   v.then(bytes=>{
+      if(task!==t)return;
+      t.bytes32=(t.bytes32||0)+bytes.byteLength;
+      if(key.startsWith(':')||bytes.length>18*1048576){t.local.delete(key);return}
+      t.resident??=new Map();t.resident.set(key,bytes.length);
+      t.memory=(t.memory||0)+bytes.length;
+      const budget=(navigator.deviceMemory<=4?30:54)*1048576;
+      for(const k of t.local.keys()){
+        if(t.memory<=budget&&t.resident.size<=15)break;
+        if(!t.resident.has(k))continue;
+        t.memory-=t.resident.get(k);t.resident.delete(k);t.local.delete(k);
+      }
+   },()=>t.local.delete(key));
    return v;
  }
- if(t.cache.has(key))return t.cache.get(key);
- const job=t.queue.then(()=>new Promise((yes,no)=>{
+ if(t.cache.has(key)){
+   if(t.kept?.has(key)){const n=t.kept.get(key);t.kept.delete(key);t.kept.set(key,n)}
+   return t.cache.get(key)
+ }
+ // Schedule only one request on the existing media channel. Code and geometry
+ // can pass a waiting movie, but never interrupt a partially received frame.
+ const job=priority32(t,key,()=>new Promise((yes,no)=>{
     guard(t);
     const n=++t.seq,[a,b]=bytesRange(t,key);
     const length=key.startsWith(':')?b-a:Math.ceil((b-a)*.75);
@@ -238,11 +271,11 @@ function read(t,key){
     }};
     r.arm();send(t,{ask:{path:key,n}});
  }));
- t.queue=job.catch(()=>{t.cache.delete(key)});
+ job.catch(()=>{t.cache.delete(key)});
  t.cache.set(key,job);
  // The guest keeps a bounded working set. Pending requests retain their own buffers.
  job.then(data=>{
-   t.kept??=new Map();t.kept.set(key,data.byteLength);
+   t.bytes32=(t.bytes32||0)+data.byteLength;t.kept??=new Map();t.kept.set(key,data.byteLength);
    let bytes=0;for(const n of t.kept.values())bytes+=n;
    for(const [k,n] of t.kept){
      if(bytes<64*1024*1024)break;
@@ -270,9 +303,14 @@ function launch(t,html,files){
    }else el('main').hidden=true;frame.focus();
  }
  const port=window.riderPort={
-   dock:t.dock,smart:t.level===4,timing:k=>{
+   io32(){
+     let total=t.memory||0;if(t.kept)for(const len of t.kept.values())total+=len;
+     return {read:+((t.bytes32||0)/1048576).toFixed(1),kept:+(total/1048576).toFixed(1)}
+   },
+   local:!!t.file,dock:t.dock,smart:t.level===4,timing:k=>{
      if(task!==t||t.visible)return;
-     const step={body:[.55,'正在生成战车模型和展台'],scene:[.8,'正在初始化材质与光照'],menu:[1,'准备就绪']}[k];
+     (t.timeline??={})[k]=Math.round(performance.now()-t.init32);
+     const step={models:[.84,'正在准备出场车型'],pose:[.86,'正在编译当前镜头'],shaders:[.93,'正在绘制第一帧'],body:[.55,'正在生成战车模型和展台'],scene:[.8,'正在初始化材质与光照'],menu:[1,'准备就绪']}[k];
      if(step){el('progress').textContent=step[1];el('wait').style.setProperty('--loaded',step[0])}
    },level:t.level===4?1:Math.max(0,t.level),preview:t.preview,setup:pit.setup(),garage:pit.garage,profile:pit.profile,record:pit.record,fx:{...pit.fx(),low:t.level<0,...(t.level<0||pit.fx().stable?{blur:false,trails:false,shake:false}:{}),...(pit.fx().stable?{fov:false}:{})},ruleset:t.ruleset,overdrive:t.ruleset>0,assist:t.assist,
    finish:msg=>setTimeout(()=>fail(t,msg),60),
@@ -307,7 +345,7 @@ function launch(t,html,files){
  });
  if(!t.solo&&!t.guest){
    const localWorker=window.riderBundle?URL.createObjectURL(new Blob([window.riderBundle.worker],{type:'text/javascript'})):null;
-   t.worker=new Worker(localWorker||'./match.js?v=31');
+   t.worker=new Worker(localWorker||'./match.js?v=32');
    if(localWorker)URL.revokeObjectURL(localWorker);
    t.worker.onerror=()=>fail(t,'房间引擎未能启动，请刷新网页。');
    t.worker.onmessage=({data:{i,m}})=>{
@@ -331,7 +369,7 @@ el('start').onclick=async()=>{
  const solo=selected==='solo',asGuest=selected==='join';
  const invite=asGuest?inviteCode(el('invite').value):null;
  if(asGuest&&!invite)return say('请粘贴由本网页生成的完整邀请网址。');
- const t=task={solo,dock,preview:inspect,guest:asGuest,level:Number(el('level').value),ruleset:asGuest?0:driveMode,assist:el('assist').checked};
+ const t=task={init32:performance.now(),solo,dock,preview:inspect,guest:asGuest,level:Number(el('level').value),ruleset:asGuest?0:driveMode,assist:el('assist').checked};
  tabs.forEach(k=>el(k).disabled=true);
  say('');el('form').hidden=true;el('wait').hidden=false;
  t.limit=setTimeout(()=>fail(t,solo?'装配超时。请检查原版文件和浏览器图形加速。':'装配超时。请检查网络和浏览器图形加速，重新开房。'),210000);

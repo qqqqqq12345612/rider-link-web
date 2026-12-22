@@ -88,8 +88,10 @@ window.installRiderRoom=function(){
  let previewId=-1;
  async function preview(slot){
    if(!lobby||!inRoom||room?.stage!=='waiting'||pvp||slot===previewId)return;
-   previewId=slot;
+   const delay=previewId>=0;previewId=slot;
    try{
+     if(delay)await new Promise(y=>setTimeout(y,280));
+     if(previewId!==slot||!inRoom||pvp||room?.stage!=='waiting')return;
      await platformLoader.preview([slot]);
      if(!lobby||!inRoom||room?.stage!=='waiting'||pvp||previewId!==slot||platformLoader.busy)return;
      mountLineup(0,[slot,slot===1?6:1],undefined,true);resetShowroomCars();

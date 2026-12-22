@@ -20,6 +20,7 @@ function installFinish31(){
   [0x76d7ff,0xffc369,24,0x2c486b,.063,2,.91],
   [0xffdfa3,0x49291c,20,0xb06c38,.057,4,.92]
  ];
+ let slowFrames=0,slowest=0;
  let key='',root,beacons=[],stage=0,lastSample=0,frames=0,bad=0,steady=0,queued=0,rate=0;
  let focus=0,ready=false,ceiling=.24;
  const painted=new WeakSet(),rigs=new WeakSet();
@@ -60,7 +61,7 @@ function installFinish31(){
      geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setIndex(idx);
      const mat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:alpha,side:T.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
      mat.forceSinglePass=true;
-     const m=new T.Mesh(geo,mat);m.name='3.1 • track '+venueId;m.renderOrder=order;root.add(m);return m;
+     const m=new T.Mesh(geo,mat);m.name='3.2 • track '+venueId;m.renderOrder=order;root.add(m);return m;
    }
    return {arc,strip,line,mount};
  }
@@ -71,7 +72,7 @@ function installFinish31(){
    root=null;beacons.length=0;
  }
  function paintTrack(){
-   remove();root=new T.Group();root.name='3.1 • '+venueNames[venueId];scene.add(root);
+   remove();root=new T.Group();root.name='3.2 • '+venueNames[venueId];scene.add(root);
    const [a,b,n,tint,alpha,kind]=art[venueId],tau=2*Math.PI,ink=batch(),fine=batch(),scuff=batch();
    const {arc,line,strip}=ink;
    // Continuous boundary uses an exact inset at all eight corners.
@@ -172,6 +173,97 @@ function installFinish31(){
      const t=tau*j/12,r=R*.38;
      fine.arc(r,t+.065,t+.32,.12,kind===4?b:tint);
    }
+   // Pigment, seams and surface repairs use the existing three batches and the
+   // venue's height field. Never consume the simulation's random sequence.
+   const polar=(q,r)=>[Math.cos(q)*r,Math.sin(q)*r];
+   const stitch=(r,count,width,color,duty=.54)=>{for(let i=0;i<count;i++){
+     const angle=tau*i/count;fine.arc(r,angle,angle+duty*tau/count,width,color)
+   }};
+   const nick=(q,r,len,width,color)=>{
+     const p=polar(q,r),d=polar(q+1.57,len);
+     scuff.line(...p,p[0]+d[0],p[1]+d[1],width,color)
+   };
+   const bronze=0xc28d60,iron=0x202d3b,cream=0xffe9be;
+   const den=fx.low?1:2;
+   switch(venueId){
+    case 0:
+     fine.arc(R-1.68,0,tau,.53,iron);stitch(R-2.85,12,.085,0xa2ebed,.79);
+     for(let i=0;i<24;i++)nick(i*tau/24,R-3.3,1.7,.19,0x132d41);break;
+    case 1:
+     for(const p of padsOnDeck){
+       const {x,z,hx,hz}=p;
+       for(const s of [-1,1]){
+         fine.line(x-hx,z+s*(hz+.13),x+hx,z+s*(hz+.13),.135,0xc9dcea);
+         for(const k of [-1,1]){
+           const u=x+k*(hx+.55),v=z+s*(hz+.55);
+           fine.arc(.17,0,tau,.1,iron,u,v,8);fine.line(u-.1,v,u+.1,v,.06,cream)
+         }
+       }
+     }break;
+    case 2:
+     for(const sign of [-1,1])for(let i=0;i<46*den;i++){
+       const x=sign*(BOWL.shoulder-4+rand()*8),z=rand()*20-10;
+       scuff.line(x,z,x+sign*(.6+rand()*1.3),z+.25,.046+rand()*.12,i%3?0x5f3b27:cream)
+     }break;
+    case 3:
+     for(let j=0;j<12;j++){
+       const q=tau*j/12;scuff.line(...polar(q,12),...polar(q,R-3),.11,0x10273a);
+       for(let i=0;i<8;i++)nick(q+rand()*.48,32+rand()*(R-35),rand()*2.25,.05+rand()*.12,0x91d4da)
+     }
+     stitch(R-3.5,16,.11,0x86dbdf,.36);break;
+    case 4:
+     for(const p of pylons){
+       scuff.arc(2.09,0,tau,.51,0x3d160d,p.x,p.z,30);
+       for(let j=0;j<10*den;j++){
+         const q=rand()*tau,x=p.x+3.42*Math.cos(q),z=p.z+3.42*Math.sin(q);
+         scuff.line(x,z,x+rand()*.64,z+rand()*.41,.06+rand()*.12,j%3?0x5b3020:cream)
+       }
+     }break;
+    case 5:
+     for(const sign of [-1,1])for(const k of [-1,1]){
+       const marks=[];
+       for(let i=0;i<23;i++)marks.push([sign*(11+1.8*i),k*(12+i*.36+i*i*.012)]);
+       scuff.strip(marks,.56,iron);scuff.strip(marks.map(([x,z])=>[x,z+k*1.7]),.39,iron);
+       for(let j=3;j<22;j+=3){const [x,z]=marks[j];fine.line(x,z,x+sign*1.6,z+.65*k,.13,a)}
+     }break;
+    case 6:
+     for(const s of [-1,1])for(const k of [-1,1]){
+       scuff.line(s*7.3,k*12,s*7.3,k*49,.68,iron);scuff.line(k*12,s*7.3,k*49,s*7.3,.68,iron);
+       for(let j=16;j<=44;j+=7){fine.line(s*9.6,k*j,s*8.3,k*(j+1),.13,bronze);fine.line(k*j,s*9.6,k*(j+1),s*8.3,.13,bronze)}
+     }break;
+    case 7:
+     stitch(14.4,12,.36,0xe2723b,.86);stitch(34,20,.15,iron,.65);stitch(R-3.35,32,.5,0xffbd87,.29);break;
+    case 8:
+     fine.arc(32.58,0,tau,.23,0x5a3214);
+     for(let j=0;j<72*den;j++)nick(rand()*tau,R-5-rand()*8,.22+rand(),.055+rand()*.16,0x76451c);break;
+    case 9:
+     for(let j=0;j<18;j++){const q=tau*j/18;
+       scuff.line(...polar(q,28),...polar(q,35),.10,0x5c3729);
+       fine.arc(29.3,q,q+.18,.105,0xd8a580)
+     }break;
+    case 10:
+     for(let j=0;j<16;j++){
+       const q=tau*j/16;
+       scuff.strip(Array.from({length:19},(_,n)=>polar(q+.018*n,27.92+n*.79)),.27,0x20364b)
+     }break;
+    case 11:
+     for(let j=0;j<6;j++){
+       const q=j*tau/6;fine.strip([polar(q-.35,39),polar(q,34),polar(q+.35,39)],.16,0x20426d);
+       fine.arc(34,q-.065,q+.065,.13,0xa3fbff)
+     }break;
+    case 12:
+     for(const s of [-1,1])for(let j=-3;j<=3;j++){
+       const q=j*8;fine.arc(.22,0,tau,.14,iron,s*38.2,q,9);fine.arc(.22,0,tau,.14,iron,q,s*38.2,9);
+       scuff.line(s*35,q,s*38.6,q,.18,0x193450);
+       scuff.line(q,s*35,q,s*38.6,.18,0x193450)
+     }break;
+    case 13:
+     for(let j=0;j<14;j++){
+       const q=j*tau/14+.11*rand(),r=30+rand()*3;
+       scuff.strip([polar(q,r),polar(q-.013,r+1.4),polar(q+.009,r+2.2),polar(q,r+3.8)],.15,0x3f2c24)
+     }
+     stitch(R-2.86,14,.18,0x6b3522,.35);break;
+   }
    scuff.mount(alpha+.062,0);fine.mount(.36);ink.mount(.76,2);
  }
 
@@ -179,17 +271,17 @@ function installFinish31(){
    if(!m?.isMeshStandardMaterial||painted.has(m))return;
    painted.add(m);
    const k=(m.name||'').toLowerCase();
-   if(/rubber|tyre|tread|tire/.test(k)){m.roughness=.93;m.metalness=.028;m.color.multiplyScalar(1.26)}
+   if(/rubber|tyre|tread|tire/.test(k)){m.roughness=.91;m.metalness=.018;m.envMapIntensity=.57;m.color.multiplyScalar(1.24)}
    else if(/gold|tin|gun|silver|steel|ice|ink|metal|chrome|blade/.test(k)){
-     m.roughness=Math.max(.34,Math.min(.58,m.roughness*.88));
+     m.roughness=Math.max(.365,Math.min(.58,m.roughness*(/silver|blade|gold/.test(k)?.86:.987)));
      m.envMapIntensity=Math.min(1.45,m.envMapIntensity*1.075);
-     if(k==='ink'||k==='gun')m.color.multiplyScalar(1.09);
+     if(k==='ink'||k==='gun')m.color.multiplyScalar(1.145);
    }else if(/red|ruby|claret|paint|blue|pearl|enamel/.test(k)){
-     m.roughness=Math.max(.29,Math.min(.52,m.roughness*.935));
-     if(m.clearcoat>0){m.clearcoat=Math.min(.8,m.clearcoat+.065);m.clearcoatRoughness=.31}
+     m.roughness=Math.max(.29,Math.min(.52,m.roughness*.91));
+     if(m.clearcoat>0){m.clearcoat=Math.min(.8,m.clearcoat+.065);m.clearcoatRoughness=.255}
    }
    if(!fx.low&&m.map?.isTexture&&!m.map.isVideoTexture&&m.map.generateMipmaps){
-     const an=Math.min(quality>=2?8:4,renderer.capabilities.getMaxAnisotropy());
+     const an=Math.min(quality>=2?12:4,renderer.capabilities.getMaxAnisotropy());
      if(m.map.anisotropy<an){m.map.anisotropy=an;m.map.needsUpdate=true}
    }
  }
@@ -200,7 +292,7 @@ function installFinish31(){
  }
  function sceneLook(){
    const a=art[venueId];
-   renderer.toneMappingExposure=a[6];
+   renderer.toneMappingExposure=a[6]*[1,.99,1,.985,1,.985,.975,.97,.994,1,1,.968,.992,.99][venueId];
    ceiling=[.216,.216,.23,.178,.224,.186,.195,.212,.214,.206,.2,.175,.202,.21][venueId];
    root.visible=!arrival&&!cin&&state!=='garage';
  }
@@ -229,15 +321,17 @@ function installFinish31(){
    const t=performance.now();
    if(auto&&active&&dt>0){
      if(!lastSample||t-lastSample>2400){lastSample=t;frames=0}
-     frames++;
+     frames++;if(dt>.0205)slowFrames++;slowest=Math.max(slowest,dt);
      if(t-lastSample>=1100){
        rate=frames*1000/(t-lastSample);lastSample=t;frames=0;
-       bad=rate<49?bad+1:0;steady=rate>58?steady+1:0;
+       const strained=rate<49||slowFrames>Math.max(3,rate*.12);
+       bad=strained?bad+1:0;steady=!strained&&rate>57&&slowest<.05?steady+1:0;
+       slowFrames=slowest=0;
        if(bad>=2&&stage<2&&t>queued){tier(stage+1);queued=t+6000}
      }
    }else if(!active){
-     if(auto&&state==='home'&&steady>=3&&stage&&t>queued){tier(stage-1);queued=t+8000}
-     lastSample=0;
+     if(auto&&state==='home'&&steady>=7&&stage&&t>queued){tier(stage-1);queued=t+8000}
+     lastSample=slowFrames=slowest=bad=0;
    }
    const visible=!arrival&&!cin&&state!=='garage';
    if(root.visible!==visible)root.visible=visible;
@@ -253,8 +347,8 @@ function installFinish31(){
    }else for(const m of beacons)m.visible=false;
    if(!active&&fx.stable)focus=0;
    if(root.visible&&scene.fog?.isFogExp2){
-     if(venueId===0)scene.fog.density=.005;
-     if(venueId===3)scene.fog.density=.0044;
+     if(venueId===0)scene.fog.density=.0059;
+     if(venueId===3)scene.fog.density=.00405;
    }
  }
  function lens(v,add,dt,snap){
@@ -331,7 +425,7 @@ function installFinish31(){
      });
      $('matchConfig').append(wrap);
    }
-   for(const id of ['garage','score','home'])$(id).setAttribute('data-release','3.1');
+   for(const id of ['garage','score','home'])$(id).setAttribute('data-release','3.2');
    if(fx.stable){const checkbox=$('shake');if(checkbox){checkbox.checked=false;checkbox.disabled=true}}
    if(port.timing)port.timing('menu');
    window.addEventListener('blur',()=>{clearInputSources();driveControls.clear()});

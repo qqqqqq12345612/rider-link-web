@@ -13,7 +13,7 @@ function riderPit(el){
    if(x?.version!==3||!Array.isArray(x.slots)||x.slots.length!==3||!x.slots.every(a=>cat.cost(a)<=100)||!Array.isArray(x.rounds))throw Error('请选择 3.0 的存档');
    return {version:3,active:[0,1,2].includes(x.active)?x.active:0,slots:x.slots.map(cat.kit),rounds:x.rounds.slice(-1500).map(safeRound),
     level:cat.levels[x.level]?Number(x.level):2,style:cat.styles[x.style]?Number(x.style):0,
-    fx:{compact:x.fx?.compact===true,stable:x.fx?.stable===true,alpha:[.76,.86,.96,1].includes(x.fx?.alpha)?x.fx.alpha:.96,scale:[.85,1,1.1].includes(x.fx?.scale)?x.fx.scale:1,fov:x.fx?.fov!==false,shake:x.fx?.shake!==false,blur:x.fx?.blur!==false,trails:x.fx?.trails!==false,auto:x.fx?.auto!==false}};
+    fx:{stats:x.fx?.stats===true,compact:x.fx?.compact===true,stable:x.fx?.stable===true,alpha:[.76,.86,.96,1].includes(x.fx?.alpha)?x.fx.alpha:.96,scale:[.85,1,1.1].includes(x.fx?.scale)?x.fx.scale:1,fov:x.fx?.fov!==false,shake:x.fx?.shake!==false,blur:x.fx?.blur!==false,trails:x.fx?.trails!==false,auto:x.fx?.auto!==false}};
  }
  const initial=()=>read({version:3,slots:seeds,rounds:[]});
  let db=initial(),limited=false;
@@ -86,7 +86,7 @@ function riderPit(el){
  }
  function options(){
    body.innerHTML='<p class="fine">这些选项只改变本机画面。画质可在大厅单独选择。</p>';
-   for(const [k,n] of Object.entries({stable:'稳定镜头 · 关闭动态视野、震屏、模糊和残影',compact:'精简战斗仪表',fov:'动态视野',shake:'碰撞震屏',blur:'二段超频动态模糊',trails:'高速车身残影',auto:'低帧率自动减少粒子'})){
+   for(const [k,n] of Object.entries({stable:'稳定镜头 · 关闭动态视野、震屏、模糊和残影',compact:'精简战斗仪表',stats:'性能信息 · F8 显示或收起',fov:'动态视野',shake:'碰撞震屏',blur:'二段超频动态模糊',trails:'高速车身残影',auto:'低帧率自动减少粒子'})){
      const row=document.createElement('label');row.className='switch';row.textContent=n;
      const node=document.createElement('input');node.type='checkbox';node.id='fx31_'+k;node.checked=db.fx[k];node.onchange=()=>{db.fx[k]=node.checked;save();syncFx31()};row.append(node);body.append(row);
    }
