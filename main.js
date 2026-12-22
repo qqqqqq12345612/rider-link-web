@@ -4,7 +4,7 @@ const say=t=>{el('note').textContent=t};
 const nap=n=>new Promise(res=>setTimeout(res,n));
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 const text=u=>new TextDecoder().decode(u);
-let file=null,selected='solo',task=null;
+let selected='solo',task=null;
 const originPath=window.riderBundle?.site||location.origin+location.pathname.replace(/index\.html$/,'');
 async function component(n){
  if(window.riderBundle)return window.riderBundle[n];
@@ -12,10 +12,16 @@ async function component(n){
  return n==='index.json'?res.json():res.text();
 }
 let spec=component('index.json').catch(()=>null);
+async function gameSpec(){return (await spec)||(spec=await component('index.json'))}
+const library=gameLibrary({el,say,validate:async file=>{
+ const t={file,spec:await gameSpec()};
+ await verifyBytes(await fromDisk(t,':first'),t.spec.top);
+ await verifyBytes(await fromDisk(t,':last'),t.spec.tail);
+}});
 const tabs=['solo','make','join'];
 const intro=[
  ['本地模式　 /　无需开房','单人游玩',el('summary').textContent,'开始单人游戏　→'],
- ['1 对 1　 /　三局两胜','创建房间','选择本机的原版游戏，创建房间后把邀请链接发给一位好友。对方点开就能加入。','创建好友房间　↗'],
+ ['1 对 1　 /　三局两胜','创建房间','创建房间后把邀请链接发给一位好友。对方点开就能加入，无需下载游戏。','创建好友房间　↗'],
  ['1 对 1　 /　好友直连','加入好友','粘贴房主发来的完整邀请链接。有相同版本的游戏文件时，可以选中它来缩短加载时间。','进入好友房间　↗']
 ];
 function inviteCode(s){
@@ -34,10 +40,8 @@ function mode(next){
  ['tagline','headline','summary','start'].forEach((id,i)=>el(id).textContent=copy[i]);
  el('driver').hidden=solo;el('localInfo').hidden=!solo;el('netInfo').hidden=solo;
  el('asGuest').hidden=!guest;el('name').placeholder=guest?'好友':'房主';
- el('fileTitle').textContent=guest?'本地 r10 网页版 · 可跳过':'选择本地 r10 网页版';
  el('invHint').textContent=inviteCode(el('invite').value)?'已识别邀请，点下方按钮加入。':'请粘贴本网页版生成的完整链接。';
- el('where').hidden=guest;
- if(!file)el('chosen').textContent=guest?'从房主按需读取，或选择本地文件':'选择 HTML 文件';
+ library.render(guest);
 }
 function syncHash(){
  if(task)return;
@@ -51,16 +55,7 @@ tabs.forEach((k,i)=>{
    if(dir&&!task){e.preventDefault();mode(tabs[(i+dir+tabs.length)%tabs.length]);el(selected).focus()}
  };
 });
-document.querySelector('.pick').onkeydown=e=>{
- if(e.key==='Enter'||e.key===' '){e.preventDefault();el('game').click()}
-};
 el('invite').oninput=()=>{el('invHint').textContent=inviteCode(el('invite').value)?'已识别邀请。':'请使用本网页版生成的完整链接。'};
-el('game').onchange=()=>{
- const f=el('game').files[0];if(!f)return;
- el('game').value='';
- if(f.size!==408199283){say('请选择 r10 原版单机 HTML（约 389 MB）。');return}
- file=f;el('chosen').textContent=f.name;say('');
-};
 syncHash();window.addEventListener('hashchange',syncHash);
 function status(title,detail=''){el('status').textContent=title;el('progress').textContent=detail}
 function finish(message){
@@ -226,11 +221,13 @@ function read(t,key){
  t.queue=job.catch(()=>{t.cache.delete(key)});
  t.cache.set(key,job);return job;
 }
-async function verified(t,key,hash){
- const b=await read(t,key);const digest=await crypto.subtle.digest('SHA-256',b);
+async function verifyBytes(b,hash){
+ const digest=await crypto.subtle.digest('SHA-256',b);
  const h=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
  if(h!==hash)throw Error('原版文件不匹配或不是指定的 r10 网页版，已停止运行。');
- return text(b);
+}
+async function verified(t,key,hash){
+ const bytes=await read(t,key);await verifyBytes(bytes,hash);return text(bytes);
 }
 function launch(t,html,files){
  guard(t);
@@ -283,16 +280,16 @@ el('start').onclick=async()=>{
  const solo=selected==='solo',asGuest=selected==='join';
  const invite=asGuest?inviteCode(el('invite').value):null;
  if(asGuest&&!invite)return say('请粘贴由本网页生成的完整邀请网址。');
- if(!asGuest&&!file)return say('请先选择电脑上已有的 r10 网页版 HTML 文件。');
- const t=task={solo,guest:asGuest,file,level:Number(el('level').value)};
+ const t=task={solo,guest:asGuest,level:Number(el('level').value)};
  tabs.forEach(k=>el(k).disabled=true);
  say('');el('form').hidden=true;el('wait').hidden=false;
  t.limit=setTimeout(()=>fail(t,solo?'装配超时。请检查原版文件和浏览器图形加速。':'装配超时。请检查网络和浏览器图形加速，重新开房。'),210000);
  try{
    status('正在检查版本','正在校验 r10 文件。');
-   t.spec=await spec;
-   if(!t.spec)t.spec=await component('index.json');
-   spec=t.spec;
+   t.file=await library.open(asGuest);
+   guard(t);
+   if(!asGuest&&!t.file)return fail(t,'请先选择电脑上已有的 r10 网页版 HTML 文件。');
+   t.spec=await gameSpec();
    guard(t);
    const getCode=async()=>await verified(t,':first',t.spec.top)+await verified(t,':last',t.spec.tail);
    let code=t.file?await getCode():null;

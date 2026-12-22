@@ -13,6 +13,11 @@ button,.pick,select{cursor:pointer}button:hover,.pick:hover{filter:brightness(1.
 [role=tab]{flex:1;color:#9fb4cb;border:0;font-weight:bold;padding:9px 6px}[aria-selected=true]{background:#244043;color:#91f3d3}
 [role=tab]:disabled{cursor:default}button:focus-visible,.pick:focus-visible{outline:2px solid #94e7d2;outline-offset:3px}
 label{display:block;margin-top:14px;font-size:14px;color:#cfddea}input,.pick{width:100%;margin-top:6px}.pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pick strong{flex:none;color:#88eac7}
+.pick span{text-align:left}.fileActions{display:flex;justify-content:flex-end}.fileActions button{color:#a4dfd2;font-size:13px;background:none;border:0;padding:2px 0;text-decoration:underline;text-underline-offset:3px}
+#included{display:flex;justify-content:space-between;align-items:center;border:1px solid #3c695f;background:#16383280;border-radius:8px;padding:14px;margin-top:18px;color:#9aefd2}
+#included b{font-size:16px;font-style:normal;letter-spacing:.02em}#included b:before{content:"✓";margin-right:9px}#included span{font-size:13px}
+#start:disabled,.pick:disabled{opacity:.6;cursor:wait}
+.pick.over{border-color:#91f3d3;background:#244043}
 .card p,#note{font-size:13px;color:#afc2d6;line-height:1.64;margin:8px 0}a{color:#ffd192}small{float:right}.row{margin:14px 0}.row label{margin:0}select{padding:7px 11px}
 #start,#cancel{background:linear-gradient(110deg,#ffe1a6,#ffb363);color:#302110;font-size:17px;font-weight:800;padding:12px;width:100%;border:none;margin:4px 0}
 .card .privacy{font-size:12px;color:#9db2c9;margin:12px 0 0}#note:not(:empty){padding:11px 12px;border-radius:6px;background:#ffbf6514;color:#ffd28b}
