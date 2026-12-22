@@ -4,13 +4,20 @@ const say=t=>{el('note').textContent=t};
 const nap=n=>new Promise(res=>setTimeout(res,n));
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 const text=u=>new TextDecoder().decode(u);
-let file=null,asGuest=false,task=null;
+let file=null,selected='solo',task=null;
 const originPath=window.riderBundle?.site||location.origin+location.pathname.replace(/index\.html$/,'');
-const manifest=window.riderBundle?Promise.resolve(window.riderBundle):Promise.all(['index.json','room.js','room.css','panel.html'].map(async n=>{
+async function component(n){
+ if(window.riderBundle)return window.riderBundle[n];
  const res=await fetch('./'+n);if(!res.ok)throw Error('组件加载失败，请刷新页面。');
- return [n,n==='index.json'?await res.json():await res.text()];
-})).then(Object.fromEntries);
-manifest.catch(()=>say('加载网页组件失败，请刷新页面。'));
+ return n==='index.json'?res.json():res.text();
+}
+let spec=component('index.json').catch(()=>null);
+const tabs=['solo','make','join'];
+const intro=[
+ ['本地模式　 /　无需开房','单人游玩',el('summary').textContent,'开始单人游戏　→'],
+ ['1 对 1　 /　三局两胜','创建房间','选择本机的原版游戏，创建房间后把邀请链接发给一位好友。对方点开就能加入。','创建好友房间　↗'],
+ ['1 对 1　 /　好友直连','加入好友','粘贴房主发来的完整邀请链接。有相同版本的游戏文件时，可以选中它来缩短加载时间。','进入好友房间　↗']
+];
 function inviteCode(s){
  try{
    const u=new URL(s.trim());
@@ -18,13 +25,16 @@ function inviteCode(s){
    const m=u.hash.match(/^#join=(rl-[0-9a-f]{32})\.([0-9a-f]{32})$/);return m&&{id:m[1],pass:m[2]};
  }catch{return null}
 }
-function mode(guest){
+function mode(next){
  if(task)return;
- asGuest=guest;say('');
- el('make').setAttribute('aria-selected',!guest);el('join').setAttribute('aria-selected',guest);
+ selected=next;say('');
+ const guest=next==='join',solo=next==='solo';
+ tabs.forEach(k=>el(k).setAttribute('aria-selected',k===next));
+ const copy=intro[tabs.indexOf(next)];
+ ['tagline','headline','summary','start'].forEach((id,i)=>el(id).textContent=copy[i]);
+ el('driver').hidden=solo;el('localInfo').hidden=!solo;el('netInfo').hidden=solo;
  el('asGuest').hidden=!guest;el('name').placeholder=guest?'好友':'房主';
  el('fileTitle').textContent=guest?'本地 r10 网页版 · 可跳过':'选择本地 r10 网页版';
- el('start').textContent=guest?'进入好友房间　↗':'创建好友房间　↗';
  el('invHint').textContent=inviteCode(el('invite').value)?'已识别邀请，点下方按钮加入。':'请粘贴本网页版生成的完整链接。';
  el('where').hidden=guest;
  if(!file)el('chosen').textContent=guest?'从房主按需读取，或选择本地文件':'选择 HTML 文件';
@@ -32,14 +42,23 @@ function mode(guest){
 function syncHash(){
  if(task)return;
  if(location.hash.startsWith('#join='))el('invite').value=location.href;
- mode(!!location.hash);
+ mode(location.hash.startsWith('#join=')?'join':'solo');
 }
-el('join').onclick=()=>mode(true);el('make').onclick=()=>mode(false);
+tabs.forEach((k,i)=>{
+ el(k).onclick=()=>mode(k);
+ el(k).onkeydown=e=>{
+   const dir=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
+   if(dir&&!task){e.preventDefault();mode(tabs[(i+dir+tabs.length)%tabs.length]);el(selected).focus()}
+ };
+});
+document.querySelector('.pick').onkeydown=e=>{
+ if(e.key==='Enter'||e.key===' '){e.preventDefault();el('game').click()}
+};
 el('invite').oninput=()=>{el('invHint').textContent=inviteCode(el('invite').value)?'已识别邀请。':'请使用本网页版生成的完整链接。'};
 el('game').onchange=()=>{
  const f=el('game').files[0];if(!f)return;
- file=null;el('game').value='';
- if(f.size!==408199283){mode(asGuest);say('请选择 r10 原版网页文件，大小应为 408,199,283 字节。');return}
+ el('game').value='';
+ if(f.size!==408199283){say('请选择 r10 原版单机 HTML（约 389 MB）。');return}
  file=f;el('chosen').textContent=f.name;say('');
 };
 syncHash();window.addEventListener('hashchange',syncHash);
@@ -48,17 +67,19 @@ function finish(message){
  const t=task;task=null;
  if(t){
    clearInterval(t.beat);clearTimeout(t.limit);
+   tabs.forEach(k=>el(k).disabled=false);
    try{t.worker?.terminate();t.peer?.destroy()}catch{}
    if(t.io)cancelIO(t,'房间已结束');
  }
  el('play').hidden=true;el('play').replaceChildren();el('main').hidden=false;
  el('wait').hidden=true;el('form').hidden=false;window.riderPort=null;
+ el(selected).focus({preventScroll:true});
  say(message||'已返回大厅。');
 }
 function fail(t,message){if(task===t)finish(message)}
 el('cancel').onclick=()=>finish('已取消。');
-window.addEventListener('pagehide',()=>{if(task)finish('已离开房间。')});
-function guard(t){if(t!==task)throw Error('该房间已结束。')}
+window.addEventListener('pagehide',()=>{if(task)finish()});
+function guard(t){if(t!==task)throw Error('已结束游戏。')}
 const errorText='未能建立直连。请确认房主仍在线，或切换网络。若网络不允许直连，可改用原来的 Windows 中继模式。';
 const config={config:{iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]}};
 async function signal(t){
@@ -213,63 +234,77 @@ async function verified(t,key,hash){
 }
 function launch(t,html,files){
  guard(t);
- const invited=originPath+'#join='+t.id+'.'+t.pass;
+ const frame=document.createElement('iframe');
+ function showGame(){
+   guard(t);clearTimeout(t.limit);
+   el('play').hidden=false;el('main').hidden=true;frame.focus();
+ }
  const port=window.riderPort={
-   level:t.level,url:invited,
-   rtt(){return t.delays.length?t.delays.slice().sort((a,b)=>a-b)[Math.floor(t.delays.length/2)]:null},
-   quality(){return ['流畅','标准','高清'][t.level]},
+   level:t.level,
+   finish:msg=>setTimeout(()=>fail(t,msg),60),
    read:async(path,o={})=>{
      if(!path.startsWith('./media/'))throw Error('不支持的资源。');
      if(o.signal?.aborted)throw new DOMException('Aborted','AbortError');
      const data=await read(t,path.slice(8));
      return new Response(data,{headers:{'Content-Type':path.endsWith('.mp4')?'video/mp4':path.endsWith('.mp3')?'audio/mpeg':'application/octet-stream'}});
-   },
+   }
+ };
+ if(t.solo)port.ready=showGame;
+ else Object.assign(port,{
+   url:originPath+'#join='+t.id+'.'+t.pass,
+   rtt(){return t.delays.length?t.delays.slice().sort((a,b)=>a-b)[Math.floor(t.delays.length/2)]:null},
+   quality(){return ['流畅','标准','高清'][t.level]},
    send:m=>{
      if(t!==task)return;
      if(t.guest)send(t,{match:m});else t.worker.postMessage({i:0,m});
    },
-   finish:msg=>setTimeout(()=>fail(t,msg),60),
    listen:fn=>{
      t.receive=fn;
-     clearTimeout(t.limit);
-     el('play').hidden=false;el('main').hidden=true;
-     document.querySelector('iframe')?.focus();
+     showGame();
      port.send({type:'entered',name:t.name});
    }
- };
- if(!t.guest){
+ });
+ if(!t.solo&&!t.guest){
    const localWorker=window.riderBundle?URL.createObjectURL(new Blob([window.riderBundle.worker],{type:'text/javascript'})):null;
    t.worker=new Worker(localWorker||'./match.js');
    if(localWorker)URL.revokeObjectURL(localWorker);
    t.worker.onerror=()=>fail(t,'房间引擎未能启动，请刷新网页。');
    t.worker.onmessage=({data:{i,m}})=>{if(t!==task)return;if(i===0)t.receive?.(m);else send(t,{match:m})};
  }
- const page=window.patchRider(html,n=>files[n],true)
-     .replace('setTimeout(()=>controller.abort(),16000)','setTimeout(()=>controller.abort(),220000)');
- const frame=document.createElement('iframe');frame.allow='fullscreen; autoplay; clipboard-write';frame.title='好友对战';
- frame.srcdoc=page;
+ const page=window.patchRider(html,n=>files[n],true,t.solo);
+ frame.allow=t.solo?'fullscreen; autoplay':'fullscreen; autoplay; clipboard-write';
+ frame.title=t.solo?'单人游玩':'好友对战';
+ frame.srcdoc=t.solo?page:page.replace('setTimeout(()=>controller.abort(),16000)','setTimeout(()=>controller.abort(),220000)');
  el('play').replaceChildren(frame);
- status('正在装配战车','保持页面在前台。加载时间取决于设备性能和房主的上传速度。');
+ status('正在装配战车',t.solo?'正在从本机读取战车和场地…':'保持页面在前台。加载时间取决于设备性能和房主的上传速度。');
 }
 el('start').onclick=async()=>{
  if(task)return;
+ const solo=selected==='solo',asGuest=selected==='join';
  const invite=asGuest?inviteCode(el('invite').value):null;
  if(asGuest&&!invite)return say('请粘贴由本网页生成的完整邀请网址。');
  if(!asGuest&&!file)return say('请先选择电脑上已有的 r10 网页版 HTML 文件。');
- const t=task={id:invite?.id||'rl-'+token(),pass:invite?.pass||token(),guest:asGuest,file,level:Number(el('level').value),
-   delays:[],queue:Promise.resolve(),cache:new Map(),seq:0,name:el('name').value.trim()||(asGuest?'好友':'房主')};
+ const t=task={solo,guest:asGuest,file,level:Number(el('level').value)};
+ tabs.forEach(k=>el(k).disabled=true);
  say('');el('form').hidden=true;el('wait').hidden=false;
- t.limit=setTimeout(()=>fail(t,'装配超时。请检查网络和浏览器图形加速，重新开房。'),210000);
+ t.limit=setTimeout(()=>fail(t,solo?'装配超时。请检查原版文件和浏览器图形加速。':'装配超时。请检查网络和浏览器图形加速，重新开房。'),210000);
  try{
-   status('正在检查版本','联机程序只接受指定 r10 版本。');
-   const files=await manifest;t.spec=files['index.json'];
+   status('正在检查版本','正在校验 r10 文件。');
+   t.spec=await spec;
+   if(!t.spec)t.spec=await component('index.json');
+   spec=t.spec;
    guard(t);
    const getCode=async()=>await verified(t,':first',t.spec.top)+await verified(t,':last',t.spec.tail);
    let code=t.file?await getCode():null;
+   guard(t);
+   if(solo)return launch(t,code,null);
+   Object.assign(t,{id:invite?.id||'rl-'+token(),pass:invite?.pass||token(),
+     delays:[],queue:Promise.resolve(),cache:new Map(),seq:0,name:el('name').value.trim()||(asGuest?'好友':'房主')});
+   const files=Object.fromEntries(await Promise.all(['room.js','room.css','panel.html'].map(async n=>[n,await component(n)])));
    guard(t);status('正在连接信令服务','请保持本页面打开。');
    await signal(t);guard(t);
    if(!code){status('正在读取好友资源');code=await getCode()}
    launch(t,code,files);
- }catch(e){fail(t,e.message||'连接失败，请重试。')}
+ }catch(e){fail(t,e.message||'启动失败，请重试。')}
 };
 

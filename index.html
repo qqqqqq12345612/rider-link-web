@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
-<title>骑刃王 · 好友直连</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
-<script defer src="peerjs.min.js"></script><script defer src="patch.js"></script><script defer src="main.js"></script></head>
+<title>骑刃王 · 单人游玩与好友联机</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=2">
+<script defer src="peerjs.min.js"></script><script defer src="patch.js?v=2"></script><script defer src="main.js?v=2"></script></head>
 <body>
 <main id="main">
-<header><b><i></i>好友对战</b><span>R10　 /　浏览器直连</span></header>
+<header><b><i></i>骑刃王</b><span>R10　 /　游戏大厅</span></header>
 <div class="layout"><section class="intro">
-<p class="green">1 对 1　 /　三局两胜</p>
-<h1>骑刃王<br><em>好友直连</em></h1>
-<p>房主从电脑上选择原版网页，发一条邀请链接给好友。两人在浏览器内直接对战。</p>
+<p class="green" id="tagline">本地模式　 /　无需开房</p>
+<h1>骑刃王<br><em id="headline">单人游玩</em></h1>
+<p id="summary">进入原版菜单，挑战电脑对手，试试 2V2 人机、擂台赛和激斗赛，或去练习场试车。</p>
 <div class="track" aria-hidden="true">
 <svg viewBox="0 0 410 160" fill="none"><g transform="skewX(-24) translate(40 0)">
 <rect x="35" y="9" width="325" height="139" rx="68" stroke="#538783" stroke-width="1"/>
@@ -25,21 +25,22 @@
 <path d="M170 54V6 M176 54V6 M182 54V6" stroke="#d6eee7" stroke-width="3" stroke-dasharray="4 4"/></g></svg>
 </div>
 </section><section class="card">
-<div role="tablist" aria-label="模式"><button role="tab" aria-selected="true" id="make">我要开房</button><button role="tab" aria-selected="false" id="join">加入好友</button></div>
+<div role="tablist" aria-label="选择游戏模式"><button role="tab" aria-selected="true" id="solo">单人游玩</button><button role="tab" aria-selected="false" id="make">创建房间</button><button role="tab" aria-selected="false" id="join">加入好友</button></div>
 <div id="form">
 <div id="asGuest" hidden><label for="invite">好友邀请</label><input id="invite" placeholder="粘贴完整网页邀请链接" autocomplete="off" spellcheck="false"><p id="invHint"></p></div>
-<label for="name">车手昵称 <small>可留空</small></label><input id="name" maxlength="10" placeholder="房主" autocomplete="off">
+<div id="driver" hidden><label for="name">车手昵称 <small>可留空</small></label><input id="name" maxlength="10" placeholder="房主" autocomplete="off"></div>
 <label id="fileTitle" for="game">选择本地 r10 网页版</label>
-<label for="game" class="pick"><span id="chosen">选择 HTML 文件</span><strong>浏览…</strong></label><input type="file" id="game" accept=".html,text/html" hidden>
-<p id="where">选择 2026-12-20-r10 单机 HTML，约 389 MB。原文件由本机读取，不上传到 GitHub。</p>
+<label for="game" class="pick" tabindex="0" role="button"><span id="chosen">选择 HTML 文件</span><strong>浏览…</strong></label><input type="file" id="game" accept=".html,text/html" hidden>
+<p id="where">请选择原版 2026-12-20-r10 单机 HTML（约 389 MB）。本页切换模式时不用重新选择。</p>
 <div class="row"><label for="level">画质</label><select id="level"><option value="0">流畅 · 减少卡顿</option><option value="1">标准</option><option value="2">高清</option></select></div>
-<button id="start">创建好友房间　↗</button>
+<button id="start">开始单人游戏　→</button>
 </div>
 <div id="wait" hidden><span class="spinner"></span><strong id="status">正在连接…</strong><p id="progress"></p><button id="cancel">取消并返回</button></div>
 <div role="status" id="note"></div>
-<p class="privacy">只与可信好友连接。PeerJS 和 Cloudflare STUN 协助建立连接，双方可能看到彼此的网络地址。游戏代码和所需素材会在两位玩家之间按需传输。</p>
+<p class="privacy" id="localInfo">单人模式仅在本机读取游戏。想和好友玩，在游戏主菜单点「切换模式」即可返回这里。</p>
+<p class="privacy" id="netInfo" hidden>只与可信好友连接。PeerJS 和 Cloudflare STUN 协助建立连接，双方可能看到彼此的网络地址。游戏代码和所需素材会在两位玩家之间按需传输。</p>
 </section></div>
-<footer><span>非官方个人试玩 · 不含原作文件</span><a href="./RiderLink.html" download="骑刃王-好友直连.html" id="download">下载联机工具到电脑 ↓</a><span>开房无需账号。请保持当前标签页在前台。</span></footer>
+<footer><span>非官方个人试玩 · 不含原作文件</span><a href="./RiderLink.html?v=2" download="骑刃王-好友直连.html" id="download">下载单人＋联机版 ↓</a><span>无需注册或登录 · 原文件不会上传到 GitHub</span></footer>
 </main>
 <div id="play" hidden></div>
 </body></html>
