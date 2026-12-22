@@ -1964,8 +1964,23 @@ function installRide32(){
  const port=parent.riderPort,fx=port.fx||{},now=()=>performance.now();
  const marks=Object.create(null);
  function mark(k){marks[k]=Math.round(now());port.timing?.(k)}
+ let trailSample;
  function compile(){
-   const visible={traverseVisible(){},traverse(cb){scene.traverseVisible(cb)}};
+   // Warm the two light effects and the contact shadow used on the first hit.
+   // They are hidden while the launch screen is being drawn.
+   const touch=[];
+   scene.traverse(o=>{
+     const m=o.material;
+     if(m?.isShaderMaterial&&/^varying vec2 (?:local;varying float lens;|st;varying vec2 arena;)/.test(m.vertexShader))touch.push(o);
+     else if(m?.isMeshBasicMaterial&&m.map&&m.color?.getHex()===0x090510)touch.push(o)
+   });
+   // The boost trail is created on demand. Compile its program without attaching
+   // a mesh to the scene or changing the vehicle or the simulation clock.
+   if(port.send||port.ruleset){
+     if(!trailSample)trailSample=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false}));
+     touch.push(trailSample)
+   }
+   const visible={traverseVisible(){},traverse(cb){scene.traverseVisible(cb);touch.forEach(cb)}};
    return renderer.compileAsync(visible,camera,scene)
  }
  async function prime(){
