@@ -6,24 +6,26 @@ function patchRider(html,read,remote=false,solo=false){
   html=html.slice(0,st)+('function readEmbeddedMedia(p,o={}){return '+(remote?'parent.riderPort.read(p,o)':'fetch(p,o)')+'}\n')+html.slice(en);
   edit('const saved=localStorage.getItem(graphicsKey);','const saved=String(parent.riderPort.level);');
   if(!solo||window.riderPort.overdrive){
-    edit('const ARENA_KEYS=', 'const turbo=('+window.installTurbo.toString()+')();\nconst ARENA_KEYS=');
+    edit('const ARENA_KEYS=', 'const turbo=('+window.installTurbo.toString()+')('+window.installRaceTech.toString()+');\nconst ARENA_KEYS=');
     edit("'CancelRush','CancelDrift','CancelAll'];","'CancelRush','CancelDrift','CancelAll','KeyK'];");
     edit('reverse=new Map(codes.map(k=>[bindings[k],k]));','reverse=new Map(codes.map(k=>[bindings[k],k]));turbo.bind(reverse);');
     edit('enabled&&valid(key)?reverse.get(key):key','enabled&&valid(key)?(reverse.get(key)||turbo.key(key)):key');
     edit('const inputSources=new Map([',"const inputSources=new Map(['KeyK',");
-    edit('function driverPress(c,code){',"function driverPress(c,code){if(code==='KeyK'){turbo.press(c);return}");
+    edit('function driverPress(c,code){',"function driverPress(c,code){if(code==='KeyK'){turbo.press(c);return}turbo.tech.input(c,code);");
     edit('keys.delete(code);arena?.release(code,cancelled);',"if(code==='KeyK'&&!pvp)turbo.release(A,cancelled);keys.delete(code);arena?.release(code,cancelled);");
     edit('function clearInputSources(){','function clearInputSources(){if(!pvp&&turbo.enabled)turbo.release(A,true);');
     edit('function physics() {','function physics() {turbo.step();');
-    edit('c.en = min(100, c.en + 8 * gained);',"c.en = min(100, c.en + 8 * gained);turbo.reward(c,10,'漂移');");
-    edit('if (c.faceTime > 0) steer = max(steer, 3.6);','if (c.faceTime > 0) steer = max(steer, 3.6);if(turbo.enabled)steer*=turbo.steering(c,speed);');
+    edit('c.en = min(100, c.en + 8 * gained);',"c.en = min(100, c.en + 8 * gained);turbo.reward(c,10,'漂移');turbo.tech.drift(c);");
+    edit('if (c.faceTime > 0) steer = max(steer, 3.6);','if (c.faceTime > 0) steer = max(steer, 3.6);if(turbo.enabled)steer*=turbo.steering(c,speed);if(turbo.tech.advanced())steer*=turbo.tech.steer(c,speed);');
     edit('} else if (c.ult <= 0) c.v.multiplyScalar(Math.exp(-dt * (c.drive ? 0.49 : 1.55)));',
-      'if(turbo.enabled)turbo.apply(c,f,pace,act,dt);\n  } else if (c.ult <= 0) c.v.multiplyScalar(Math.exp(-dt * (c.drive ? 0.49 : 1.55)));');
+      'if(turbo.enabled){turbo.apply(c,f,pace,act,dt);turbo.tech.apply(c,f,act,dt)}\n  } else if (c.ult <= 0) c.v.multiplyScalar(Math.exp(-dt * (c.drive ? 0.49 : 1.55)));');
     edit('const lifeA=A.hp,lifeB=B.hp;',`const lifeA=A.hp,lifeB=B.hp;
     const nxImpulse=turbo.enabled?[
       turbo.impact(A,a,n,relative,riposte===A,resolved?.kind==='brace'&&bu&&A.cell),
       turbo.impact(B,b,neg,relative,riposte===B,resolved?.kind==='brace'&&au&&B.cell)]:null;`);
-    edit('let tangent = c.v.clone().addScaledVector(dir, -c.v.dot(dir));','if(nxImpulse&&!big)push*=nxImpulse[1-c.id];\n    let tangent = c.v.clone().addScaledVector(dir, -c.v.dot(dir));');
+    edit('let tangent = c.v.clone().addScaledVector(dir, -c.v.dot(dir));','if(nxImpulse&&!big)push*=nxImpulse[1-c.id];if(turbo.tech.advanced()&&!big&&!resolved)[push,damage]=turbo.tech.changeHit(c,dir,push,damage);\n    let tangent = c.v.clone().addScaledVector(dir, -c.v.dot(dir));');
+    edit('knock(B, b, a, neg, -advantage, bu, au);','knock(B, b, a, neg, -advantage, bu, au);turbo.tech.collision(A,B,n,lifeA,lifeB,!big&&!resolved);');
+    edit('if (steer) steer.rotation.y = c.turn * 0.29*idle;\n  });','if (steer) steer.rotation.y = c.turn * 0.29*idle;\n  });\n  turbo.tech.predict(c,m,dt);');
     edit('camera.fov = fov;','camera.fov = fov+turbo.lens();');
     edit('const [ex, ey, ez] = m.exhaust;','const [ex, ey, ez] = m.exhaust;const nxLevel=preview?0:turbo.intensity(c);');
     edit('len = jet * (0.89 + 0.11 * sin(60 * realT));','len = (nxLevel?[0,3.5,3.1,4.8][nxLevel]:jet)*(0.89+0.11*sin(60*realT));if(turbo.enabled||j.userData.stockTint)turbo.tint(c,j);');

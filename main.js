@@ -8,7 +8,7 @@ let selected='solo',task=null;
 const originPath=window.riderBundle?.site||location.origin+location.pathname.replace(/index\.html$/,'');
 async function component(n){
  if(window.riderBundle)return window.riderBundle[n];
- const res=await fetch('./'+n+(n==='index.json'?'':'?v=4'));if(!res.ok)throw Error('组件加载失败，请刷新页面。');
+ const res=await fetch('./'+n+(n==='index.json'?'':'?v=5'));if(!res.ok)throw Error('组件加载失败，请刷新页面。');
  return n==='index.json'?res.json():res.text();
 }
 let spec=component('index.json').catch(()=>null);
@@ -44,13 +44,17 @@ function mode(next){
  el('invHint').textContent=inviteCode(el('invite').value)?'已识别邀请，驾驶模式跟随房主。':'驾驶模式跟随房主，请粘贴完整链接。';
  library.render(guest);
 }
-function selectDrive(on){
- el('nitro').setAttribute('aria-pressed',on);el('classic').setAttribute('aria-pressed',!on);
- el('nitroGuide').hidden=!on;
- el('ruleHelp').textContent=on?'K 轻点冲刺 · 长按喷射 · 满氮双击超频 3 秒':'保留原版驾驶、漂移与碰撞规则。';
+let driveMode=2;
+const driveTabs=['classic','nitro','pro'];
+function selectDrive(i){
+ driveMode=i;driveTabs.forEach((id,n)=>el(id).setAttribute('aria-pressed',n===i));
+ el('nitroGuide').hidden=i===0;
+ el('proGuide').hidden=el('assistBox').hidden=i!==2;
+ el('nitroGuide').querySelector('summary').textContent=i===2?'进阶操作与车型特性':'氮气用法与车型特性';
+ el('ruleHelp').textContent=['保留原版驾驶、漂移与碰撞规则。','K 轻点冲刺 · 长按喷射 · 满氮双击超频 3 秒','K 氮气 · S 急刹 · 双击 A / D 侧闪 · Shift 漂移'][i];
 }
-el('classic').onclick=()=>selectDrive(false);
-el('nitro').onclick=()=>selectDrive(true);
+driveTabs.forEach((id,i)=>el(id).onclick=()=>selectDrive(i));
+selectDrive(2);
 function syncHash(){
  if(task)return;
  if(location.hash.startsWith('#join='))el('invite').value=location.href;
@@ -108,7 +112,7 @@ async function signal(t){
  const c=t.peer.connect(t.id,{serialization:'raw',reliable:true});
  await new Promise((yes,no)=>{
    const timer=setTimeout(()=>no(Error(errorText)),26000);
-   c.on('open',()=>{c.dataChannel.binaryType='arraybuffer';c.send(JSON.stringify({auth:t.pass,ruleVersion:4}))});
+   c.on('open',()=>{c.dataChannel.binaryType='arraybuffer';c.send(JSON.stringify({auth:t.pass,ruleVersion:5}))});
    c.on('data',d=>{
      if(t!==task)return;
      if(t.conn){message(t,d);return}
@@ -133,7 +137,7 @@ function accept(t,c){
    if(t.conn||auth!==t.pass){
       try{c.send(JSON.stringify({deny:true}));setTimeout(()=>c.close(),250)}catch{}return;
    }
-   if(ruleVersion!==4){c.send(JSON.stringify({deny:true,update:true}));setTimeout(()=>c.close(),250);return}
+   if(ruleVersion!==5){c.send(JSON.stringify({deny:true,update:true}));setTimeout(()=>c.close(),250);return}
    clearTimeout(end);bind(t,c);
    c.send(JSON.stringify({ok:true}));
  });
@@ -150,7 +154,22 @@ function bind(t,c){
 }
 function send(t,data){
  if(task!==t||!t.conn?.open)return;
- try{t.conn.send(JSON.stringify(data))}catch{fail(t,'连接已断开。')}
+ try{
+   const m=data.match;
+   // 0xf1 = authoritative tick + signed controls, 0xf2 = round ID + signed guest key.
+   // Resource blocks use a big-endian request counter with a zero high byte.
+   if(!t.guest&&Array.isArray(m)){
+     const bytes=new Int8Array(4+m.length);
+     bytes[0]=0xf1;new DataView(bytes.buffer).setUint32(1,m[0]);
+     for(let j=1;j<m.length;j++)bytes[j+4]=m[j];
+     t.conn.dataChannel.send(bytes.buffer);
+   }else if(t.guest&&m?.type==='input'){
+     const bytes=new Int8Array(6);
+     bytes[0]=0xf2;new DataView(bytes.buffer).setUint32(1,Number(m.id));
+     bytes[5]=(m.down?1:-1)*(m.k+1);
+     t.conn.dataChannel.send(bytes.buffer);
+   }else t.conn.send(JSON.stringify(data));
+ }catch{fail(t,'连接已断开。')}
 }
 function bytesRange(t,key){
  if(key===':first')return [0,t.spec.first];
@@ -163,7 +182,9 @@ async function fromDisk(t,key){
  const [a,b]=bytesRange(t,key);
  const part=t.file.slice(a,b);
  if(key.startsWith(':'))return new Uint8Array(await part.arrayBuffer());
- const s=atob(await part.text()),v=new Uint8Array(s.length);
+ const raw=await part.text();
+ if(Uint8Array.fromBase64)return Uint8Array.fromBase64(raw);
+ const s=atob(raw),v=new Uint8Array(s.length);
  for(let i=0;i<s.length;i++)v[i]=s.charCodeAt(i);
  return v;
 }
@@ -174,7 +195,7 @@ async function provide(t,req){
    const bytes=await fromDisk(t,req.path);
    const dc=t.conn.dataChannel;
    for(let p=0;p<bytes.length;p+=16380){
-     while(dc.readyState==='open'&&dc.bufferedAmount>320000)await nap(4);
+     while(dc.readyState==='open'&&dc.bufferedAmount>(t.racing?49152:320000))await nap(4);
      if(task!==t||dc.readyState!=='open')return;
      const a=bytes.subarray(p,p+16380),block=new Uint8Array(a.length+4);
      new DataView(block.buffer).setUint32(0,req.n);block.set(a,4);dc.send(block.buffer);
@@ -191,6 +212,23 @@ function message(t,d){
  if(task!==t)return;
  t.last=performance.now();
  if(d instanceof ArrayBuffer){
+   if(d.byteLength<5)return;
+   const packet=new DataView(d),kind=packet.getUint8(0);
+   if(kind===0xf1&&t.guest&&d.byteLength<=125){
+     const tick=[packet.getUint32(1)];
+     for(let j=5;j<d.byteLength;j++){
+       const a=packet.getInt8(j),k=(Math.abs(a)-1)%32;
+       if(!a||Math.abs(a)>51||k>18)return;
+       tick.push(a);
+     }
+     t.receive?.(tick);return;
+   }
+   if(kind===0xf2&&!t.guest&&d.byteLength===6){
+     const key=packet.getInt8(5);
+     if(key&&Math.abs(key)<=19)t.worker.postMessage({i:1,m:{type:'input',id:String(packet.getUint32(1)),k:Math.abs(key)-1,down:key>0}});
+     return;
+   }
+   if(kind!==0)return;
    const r=t.io;
    if(!t.guest||!r||d.byteLength<5||d.byteLength>16384||new DataView(d).getUint32(0)!==r.n)return;
    if(r.at+d.byteLength-4>r.data.length)return cancelIO(t,'资源校验失败。');
@@ -247,7 +285,7 @@ function launch(t,html,files){
    el('play').hidden=false;el('main').hidden=true;frame.focus();
  }
  const port=window.riderPort={
-   level:t.level,overdrive:t.overdrive,
+   level:t.level,ruleset:t.ruleset,overdrive:t.ruleset>0,assist:t.assist,
    finish:msg=>setTimeout(()=>fail(t,msg),60),
    read:async(path,o={})=>{
      if(!path.startsWith('./media/'))throw Error('不支持的资源。');
@@ -268,15 +306,19 @@ function launch(t,html,files){
    listen:fn=>{
      t.receive=fn;
      showGame();
-     port.send({type:'entered',name:t.name,overdrive:t.overdrive});
+     port.send({type:'entered',name:t.name,ruleset:t.ruleset,assist:t.assist});
    }
  });
  if(!t.solo&&!t.guest){
    const localWorker=window.riderBundle?URL.createObjectURL(new Blob([window.riderBundle.worker],{type:'text/javascript'})):null;
-   t.worker=new Worker(localWorker||'./match.js?v=4');
+   t.worker=new Worker(localWorker||'./match.js?v=5');
    if(localWorker)URL.revokeObjectURL(localWorker);
    t.worker.onerror=()=>fail(t,'房间引擎未能启动，请刷新网页。');
-   t.worker.onmessage=({data:{i,m}})=>{if(t!==task)return;if(i===0)t.receive?.(m);else send(t,{match:m})};
+   t.worker.onmessage=({data:{i,m}})=>{
+     if(t!==task)return;
+     if(i===0){if(m.type==='room')t.racing=m.stage==='race';t.receive?.(m)}
+     else send(t,{match:m});
+   };
  }
  const page=window.patchRider(html,n=>files[n],true,t.solo);
  frame.allow=t.solo?'fullscreen; autoplay':'fullscreen; autoplay; clipboard-write';
@@ -290,7 +332,7 @@ el('start').onclick=async()=>{
  const solo=selected==='solo',asGuest=selected==='join';
  const invite=asGuest?inviteCode(el('invite').value):null;
  if(asGuest&&!invite)return say('请粘贴由本网页生成的完整邀请网址。');
- const t=task={solo,guest:asGuest,level:Number(el('level').value),overdrive:!asGuest&&el('nitro').getAttribute('aria-pressed')==='true'};
+ const t=task={solo,guest:asGuest,level:Number(el('level').value),ruleset:asGuest?0:driveMode,assist:el('assist').checked};
  tabs.forEach(k=>el(k).disabled=true);
  say('');el('form').hidden=true;el('wait').hidden=false;
  t.limit=setTimeout(()=>fail(t,solo?'装配超时。请检查原版文件和浏览器图形加速。':'装配超时。请检查网络和浏览器图形加速，重新开房。'),210000);

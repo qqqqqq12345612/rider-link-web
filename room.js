@@ -19,14 +19,20 @@ window.installRiderRoom=function(){
    catch{el('URL').select();msg(document.execCommand('copy')?'已复制。':'请按 Ctrl+C 复制链接。')}
  };
  const median=()=>times.length?times.slice().sort((a,b)=>a-b)[Math.floor(times.length/2)]:null;
+ let fps=0,frames=0,stamp=0;
+ function updateScreen(){
+   const t=performance.now();frames++;
+   if(t-stamp>=600){fps=Math.round(frames*1000/(t-stamp));stamp=t;frames=0}
+   pump();
+ }
  const link={
-   newRound(){pending.length=times.length=0},
+   newRound(){pending.length=times.length=0;frames=fps=0;stamp=performance.now()},
    key(k,down){pending.push({a:(seat*32+k+1)*(down?1:-1),t:performance.now()});if(pending.length>80)pending.shift();send({type:'input',id:match,k,down})},
    appliedKey(a){
      const j=pending.findIndex(e=>e.a===a);if(j<0)return;
      times.push(performance.now()-pending.splice(j,1)[0].t);if(times.length>80)times.shift();
    },
-   metrics:()=>({direct:port.rtt(),operation:median(),samples:times.length})
+   metrics:()=>({direct:port.rtt(),operation:median(),samples:times.length,fps})
  };
  const names=onlineVehicles.map((v,i)=>roster[v].name+' · '+modelLabel[i]);
  const options=(node,arr)=>arr.forEach((x,i)=>node.add(new Option(x,i)));
@@ -61,11 +67,13 @@ window.installRiderRoom=function(){
      area.append(name,info);
    });
    el('Slot').value=self.slot;el('Stage').value=room.track;el('Seconds').value=room.duration;
-   el('Mode').value=room.overdrive?'1':'0';
-   el('Mode').dataset.turbo=room.overdrive?'yes':'no';
+   el('Mode').value=String(room.ruleset);
+   el('Mode').dataset.turbo=room.ruleset?'yes':'no';
+   el('Ease').hidden=room.ruleset!==2;
+   el('Assist').checked=self.assist;el('Assist').disabled=self.ready||room.stage!=='waiting';
    el('Mode').disabled=el('Stage').disabled=el('Seconds').disabled=seat!==0||self.ready||room.stage!=='waiting';
-   el('Boost').hidden=!room.overdrive;
-   el('Boost').textContent=turbo.profile(onlineVehicles[self.slot]).label+' · '+turbo.keyLabel()+' 轻点冲刺 / 长按喷射 / 满氮双击';
+   el('Boost').hidden=!room.ruleset;
+   el('Boost').textContent=turbo.profile(onlineVehicles[self.slot]).label+' · '+turbo.keyLabel()+(room.ruleset===2?' 氮气 · S 急刹 · 双击 A / D 侧闪':' 轻点冲刺 / 长按喷射 / 满氮双击');
    el('Slot').disabled=self.ready;
    el('Invite').hidden=seat!==0||!!room.people[1];
    el('Info').textContent=!room.people[1]?'把上面的链接私发给一位好友，双方都准备后自动开赛。':'双方准备后自动开赛。'+(seat?'模式、场地和时长由房主选择。':'变更规则后，好友需重新准备。');
@@ -119,7 +127,7 @@ window.installRiderRoom=function(){
    const ms=v=>v===null?'测速中':(v<1?'<1':Math.round(v))+' ms';
    const m=link.metrics();
    const t='直连 '+ms(m.direct);
-   el('Stats').textContent=code+' · '+(seat===0?'主':'客')+' · '+t+(m.operation==null?'':' · 操作 '+ms(m.operation));
+   el('Stats').textContent=(room?.ruleset===2?'2.0':code)+' · '+(seat===0?'主':'客')+' · '+t+(m.operation==null?'':' · 操作 '+ms(m.operation))+(fps?' · '+fps+' FPS':'');
    el('Stats').style.color=m.direct>140?'#ffc377':'#9aeedb';
    el('Path').hidden=!peerHere;el('Path').dataset.direct='yes';
    el('Path').textContent=t+'　·　浏览器点对点　·　'+port.quality();
@@ -140,7 +148,7 @@ window.installRiderRoom=function(){
    function commit(){
      if(seq!==serial)return;
      displayVenue(d.track);mountLineup(0,d.slots);mode='duel';
-     turbo.configure(d.overdrive===true);
+     turbo.configure(d.ruleset,d.assists);
      pvp={seat,raw:seat,modeName:'好友对战',kind:'friend',hostTick:0,confirmed:false,
        pads:[0,1].map(()=>({keys:new Set(),edges:new Set(),hintTime:0}))};
      if(d.round===1)series=blankSeries();
@@ -205,7 +213,7 @@ window.installRiderRoom=function(){
  function input(k,press){if(!pvp||blocked||finished||!active)return;const n=ARENA_KEYS.indexOf(k);if(n>=0)link.key(n,press)}
  const api={
   network:(details=false)=>link.metrics(details),
-  visible:()=>lobby,advance:pump,aimTime:s=>s.t,pressing:()=>held.has('KeyJ')||held.has('Space'),
+  visible:()=>lobby,advance:updateScreen,aimTime:s=>s.t,pressing:()=>held.has('KeyJ')||held.has('Space'),
   replyLeft:()=>Math.max(0,.7-(cin?.t||0)),isHeld:k=>held.has(k),
   key(k){
     if(lobby||preparing&&!active&&!pvp)return true;
@@ -243,8 +251,8 @@ window.installRiderRoom=function(){
   },
   entryStatus(){},voteEntry(){}
  };
- const choose=()=>send({type:'pick',slot:+el('Slot').value,track:+el('Stage').value,duration:+el('Seconds').value,overdrive:el('Mode').value==='1'});
- for(const key of ['Slot','Stage','Seconds','Mode'])el(key).onchange=choose;
+ const choose=()=>send({type:'pick',slot:+el('Slot').value,track:+el('Stage').value,duration:+el('Seconds').value,ruleset:+el('Mode').value,assist:el('Assist').checked});
+ for(const key of ['Slot','Stage','Seconds','Mode','Assist'])el(key).onchange=choose;
  el('Ready').onclick=()=>{platformLoader.unlock();send({type:'ready',ready:!room.people[seat].ready})};
  el('Leave').onclick=el('Out').onclick=()=>leave('已退出房间。');
  el('Return').onclick=api.back;el('Stay').onclick=()=>wait('');

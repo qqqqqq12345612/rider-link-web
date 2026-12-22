@@ -23,6 +23,9 @@ label{display:block;margin-top:14px;font-size:14px;color:#cfddea}input,.pick{wid
 #nitro[aria-pressed=true]{color:#ffd289;border-color:#ffbd6b;background:linear-gradient(115deg,#4e3223,#362624)}
 #nitro svg{color:#ffbf6d}#ruleHelp{min-height:1.65em}
 #nitroGuide summary{cursor:pointer;color:#ffd191;font-size:13px}#nitroGuide[open]{border-left:2px solid #fdc382;padding-left:12px}
+#pro[aria-pressed=true]{border-color:#f7c36a;background:linear-gradient(115deg,#ffdf99,#ffa74e);color:#201810}
+#assistBox{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px}#assistBox input{width:16px;height:16px;margin:0;accent-color:#78ebc8}#assistBox small{margin-left:auto;font-size:12px}
+@media(max-width:440px){.ruleChoices{gap:4px}.ruleChoices button{font-size:13px;gap:3px;padding-inline:1px}}
 @media(min-width:761px) and (max-height:820px){.layout{padding:22px 0}header{height:64px}.card{padding:21px 27px}footer{padding:10px 0}.card label{margin-top:8px}.row{margin:10px 0}[role=tablist]{margin-bottom:13px}}
 .card p,#note{font-size:13px;color:#afc2d6;line-height:1.64;margin:8px 0}a{color:#ffd192}small{float:right}.row{margin:14px 0}.row label{margin:0}select{padding:7px 11px}
 #start,#cancel{background:linear-gradient(110deg,#ffe1a6,#ffb363);color:#302110;font-size:17px;font-weight:800;padding:12px;width:100%;border:none;margin:4px 0}

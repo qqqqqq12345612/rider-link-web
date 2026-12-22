@@ -1,5 +1,5 @@
 // Injected into the verified local game. All gameplay timers count physics steps (120 Hz).
-function installTurbo(){
+function installTurbo(advancedInit){
  const types=[
   ['均衡型',0xff572c,1,1,1,1,1],
   ['爆发型',0xb441ff,1.27,1,1,1,1],
@@ -32,8 +32,11 @@ function installTurbo(){
    if(s.limit||s.fuel>=100)return;
    s.fuel=Math.min(100,s.fuel+n);hint(s,title+' +'+n);
  }
+ const tech=advancedInit({data,can,reward,hint});
+ tech.configure(parent.riderPort.ruleset===2,[parent.riderPort.assist]);
  function press(c){
    if(!enabled||!live()||demo)return;
+   if(tech.advanced()&&(tech.body(c).brake||pad(c.id).keys.has('KeyS')))return;
    const s=data(c);
    if(s.pressed||s.cool||s.limit)return;
    if(!can(c)){hint(s,'暂不可用');return}
@@ -57,6 +60,7 @@ function installTurbo(){
    for(const c of cars){
      if(c.dead||c.out)continue;
      const s=data(c);
+     if(tech.advanced())tech.step(c);
      if(s.noticeTime)s.noticeTime--;
      if(s.cool)s.cool--;
      if(s.combo)s.combo--;
@@ -119,7 +123,7 @@ function installTurbo(){
    return '/N/'+cars.flatMap(c=>{
      const s=data(c);
      return [Math.round(s.fuel*1000),+s.pressed,s.age,s.dash,s.combo,s.limit,s.cool,s.near,+s.edgeLock,s.thrust];
-   }).join('/');
+   }).join('/')+tech.signature();
  }
  function intensity(c){
    return enabled&&state==='fight'&&!demo&&can(c)?data(c).thrust:0;
@@ -215,12 +219,14 @@ function installTurbo(){
  function view(dt){
    const visible=enabled&&!demo&&racing()&&!arrival&&state!=='finish'&&!cars[localSeat()]?.out;
    if(!visible){
+     tech.view(null,false);
      if(panel){panel.hidden=true;streaks.hidden=true}
      if(after.length)clearTrail();
      scale=0;who=null;return;
    }
    if(!panel)build();
    const c=cars[localSeat()],s=data(c),kind=intensity(c);
+   tech.view(c,true);
    if(c!==who){clearTrail();who=c;last=''}
    const focused=live()&&!cin;
    const amount=focused&&kind?kind===3?1:.62:0;
@@ -248,7 +254,7 @@ function installTurbo(){
      button.textContent=touch?'氮气':keyLabel()+'  冲刺 / 长按喷射';
    }
  }
- return {configure(value){enabled=!!value},get enabled(){return enabled},profile,keyLabel,
+ return {tech,configure(value,assists){enabled=value>0;tech.configure(value===2,assists)},get enabled(){return enabled},profile,keyLabel,
    bind(reverse){hotkey=['KeyK','KeyR','KeyT','KeyP',...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',l=>'Key'+l),...Array.from('0123456789',l=>'Digit'+l)].find(k=>!reverse.has(k))||'KeyK'},
    key(k){return enabled&&k===hotkey?'KeyK':undefined},
    data,step,press,release,reward,apply,steering,impact,signature,intensity,tint,view,

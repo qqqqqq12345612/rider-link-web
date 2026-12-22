@@ -44,6 +44,9 @@
 #rr #rrInvite button{background:#ffd18a;color:#241c11;font-weight:750}
 #rr #rrBoost{color:#ffd28b;margin:5px 0;font-size:.83em}#rr #rrMode:disabled{opacity:1;color:#cedbea}
 #rr #rrMode[data-turbo=yes]{color:#ffd38a;border-color:#e19543;background:#3b2a21}
+#rr #rrEase{display:flex;align-items:center;gap:6px;margin:5px 0;color:#a1ecd8;font-size:.84em}
+#rr #rrAssist{accent-color:#86e3b7;width:16px;height:16px;margin:0}
+@media(max-width:850px){#rrRace{font-size:10px;gap:4px}#rrStats{max-width:65vw;overflow:hidden;text-overflow:ellipsis}}
 @media(max-height:620px){#rr .rrSide{padding:14px;margin-right:2vw;width:min(410px,70vw)}#rr .rrHeader{display:none}#rr h1{font-size:1.45em;margin:0}#rr p{margin:3px 0 6px;line-height:1.35}#rrInvite img{width:92px;height:92px}#rr label,.rrRow.title{margin-top:2px!important}#rrPeers{gap:3px;margin:5px 0}#rr .primary{margin:6px 0}#rr :is(button,input,select){height:2.4em}}
 @media(max-width:620px) and (orientation:portrait){#rr{align-items:flex-end;justify-content:center}#rr .rrSide{width:96vw;max-height:83dvh;margin:0 0 2vh}#rr input{font-size:16px}#rrRace{font-size:10px}}
 
