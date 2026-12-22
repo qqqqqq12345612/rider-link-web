@@ -2,12 +2,12 @@
 // One host, one invited seat. The wall clock for physics lives in this worker.
 const now=()=>performance.now();
 const pilots=[null,null],scores=[0,0],checks=new Map();
-let track=0,seconds=90,phase='waiting',round=0,match='',index=0,clock=0,actions=[],until=Infinity;
+let overdrive=false,track=0,seconds=90,phase='waiting',round=0,match='',index=0,clock=0,actions=[],until=Infinity;
 const pick=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
 const code=Array.from({length:6},()=>'23456789ABCDEFGHJKMNPQRSTUVWXYZ'[pick(31)]).join('');
 const tell=(i,m)=>postMessage({i,m});
 const both=m=>{tell(0,m);if(pilots[1])tell(1,m)};
-const notice=()=>both({type:'room',code,stage:phase,track,duration:seconds,wins:scores,people:pilots.map(p=>p&&{name:p.name,ready:p.ready,slot:p.slot,loaded:p.loaded,online:true})});
+const notice=()=>both({type:'room',code,overdrive,stage:phase,track,duration:seconds,wins:scores,people:pilots.map(p=>p&&{name:p.name,ready:p.ready,slot:p.slot,loaded:p.loaded,online:true})});
 function reset(message){
  phase='waiting';scores.fill(0);round=0;actions=[];checks.clear();until=Infinity;match='';
  for(const p of pilots)if(p){p.ready=false;p.loaded=false;p.result=null}
@@ -19,12 +19,13 @@ function prepare(){
  phase='loading';match=String(pick(2**31));index=0;checks.clear();round++;actions=[];
  for(const p of pilots){p.ready=false;p.loaded=false;p.result=null}
  until=now()+600000;notice();
- both({type:'load',id:match,round,track,duration:seconds,slots:pilots.map(p=>p.slot),wins:scores,seed:pick(2147483647)});
+ both({type:'load',id:match,round,overdrive,track,duration:seconds,slots:pilots.map(p=>p.slot),wins:scores,seed:pick(2147483647)});
 }
 onmessage=({data:{i,m}})=>{
  if(![0,1].includes(i)||!m||typeof m.type!=='string')return;
  if(m.type==='ping')return tell(i,{type:'pong',ts:m.ts});
  if(m.type==='entered'&&!pilots[i]&&phase==='waiting'){
+   if(!i)overdrive=m.overdrive===true;
    pilots[i]={name:Array.from(String(m.name||'').replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,'')).slice(0,10).join('')||(i?'好友':'房主'),slot:i,ready:false,loaded:false};
    tell(i,{type:'seat',code,seat:i});notice();return;
  }
@@ -34,7 +35,9 @@ onmessage=({data:{i,m}})=>{
  if(m.type==='pick'&&phase==='waiting'&&!p.ready){
    if(Number.isInteger(m.slot)&&m.slot>=0&&m.slot<30)p.slot=m.slot;
    if(!i&&Number.isInteger(m.track)&&m.track>=0&&m.track<14&&[60,90,120].includes(m.duration)){
-     if(pilots[1]&&(track!==m.track||seconds!==m.duration))pilots[1].ready=false;
+     const updated=m.overdrive===true;
+     if(pilots[1]&&(track!==m.track||seconds!==m.duration||updated!==overdrive))pilots[1].ready=false;
+     overdrive=updated;
      track=m.track;seconds=m.duration;
    }
    notice();return;
@@ -49,8 +52,8 @@ onmessage=({data:{i,m}})=>{
   return;
  }
  if(phase!=='race')return;
- if(m.type==='input'&&Number.isInteger(m.k)&&m.k>=0&&m.k<18&&actions.length<120)actions.push((m.down?1:-1)*(i*32+m.k+1));
- if(m.type==='check'&&Number.isInteger(m.n)&&m.n%120===0&&m.n<=index&&m.n>index-480&&typeof m.sig==='string'&&m.sig.length<240){
+ if(m.type==='input'&&Number.isInteger(m.k)&&m.k>=0&&m.k<(overdrive?19:18)&&actions.length<120)actions.push((m.down?1:-1)*(i*32+m.k+1));
+ if(m.type==='check'&&Number.isInteger(m.n)&&m.n%120===0&&m.n<=index&&m.n>index-480&&typeof m.sig==='string'&&m.sig.length<480){
    const a=checks.get(m.n);
    if(a&&a.i!==i){
      checks.delete(m.n);if(a.sig!==m.sig)return reset('两边模拟状态不同，本局未计分。建议使用相同浏览器版本重试。');

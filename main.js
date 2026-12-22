@@ -8,7 +8,7 @@ let selected='solo',task=null;
 const originPath=window.riderBundle?.site||location.origin+location.pathname.replace(/index\.html$/,'');
 async function component(n){
  if(window.riderBundle)return window.riderBundle[n];
- const res=await fetch('./'+n);if(!res.ok)throw Error('组件加载失败，请刷新页面。');
+ const res=await fetch('./'+n+(n==='index.json'?'':'?v=4'));if(!res.ok)throw Error('组件加载失败，请刷新页面。');
  return n==='index.json'?res.json():res.text();
 }
 let spec=component('index.json').catch(()=>null);
@@ -35,14 +35,22 @@ function mode(next){
  if(task)return;
  selected=next;say('');
  const guest=next==='join',solo=next==='solo';
+ el('rules').hidden=guest;
  tabs.forEach(k=>el(k).setAttribute('aria-selected',k===next));
  const copy=intro[tabs.indexOf(next)];
  ['tagline','headline','summary','start'].forEach((id,i)=>el(id).textContent=copy[i]);
  el('driver').hidden=solo;el('localInfo').hidden=!solo;el('netInfo').hidden=solo;
  el('asGuest').hidden=!guest;el('name').placeholder=guest?'好友':'房主';
- el('invHint').textContent=inviteCode(el('invite').value)?'已识别邀请，点下方按钮加入。':'请粘贴本网页版生成的完整链接。';
+ el('invHint').textContent=inviteCode(el('invite').value)?'已识别邀请，驾驶模式跟随房主。':'驾驶模式跟随房主，请粘贴完整链接。';
  library.render(guest);
 }
+function selectDrive(on){
+ el('nitro').setAttribute('aria-pressed',on);el('classic').setAttribute('aria-pressed',!on);
+ el('nitroGuide').hidden=!on;
+ el('ruleHelp').textContent=on?'K 轻点冲刺 · 长按喷射 · 满氮双击超频 3 秒':'保留原版驾驶、漂移与碰撞规则。';
+}
+el('classic').onclick=()=>selectDrive(false);
+el('nitro').onclick=()=>selectDrive(true);
 function syncHash(){
  if(task)return;
  if(location.hash.startsWith('#join='))el('invite').value=location.href;
@@ -100,14 +108,15 @@ async function signal(t){
  const c=t.peer.connect(t.id,{serialization:'raw',reliable:true});
  await new Promise((yes,no)=>{
    const timer=setTimeout(()=>no(Error(errorText)),26000);
-   c.on('open',()=>{c.dataChannel.binaryType='arraybuffer';c.send(JSON.stringify({auth:t.pass}))});
+   c.on('open',()=>{c.dataChannel.binaryType='arraybuffer';c.send(JSON.stringify({auth:t.pass,ruleVersion:4}))});
    c.on('data',d=>{
      if(t!==task)return;
      if(t.conn){message(t,d);return}
      if(typeof d!=='string')return;
      try{
        const a=JSON.parse(d);
-       if(a.ok){clearTimeout(timer);bind(t,c);yes()}
+       if(a.update){clearTimeout(timer);no(Error('双方需使用新版大厅，请刷新后重新开房。'))}
+       else if(a.ok){clearTimeout(timer);bind(t,c);yes()}
        else if(a.deny){clearTimeout(timer);no(Error('房间已满或邀请无效。'))}
      }catch{}
    });
@@ -120,10 +129,11 @@ function accept(t,c){
  c.on('data',d=>{
    if(task!==t)return;
    if(t.conn===c){message(t,d);return}
-   let auth;try{if(typeof d==='string'&&d.length<150)auth=JSON.parse(d).auth}catch{}
+   let auth,ruleVersion;try{if(typeof d==='string'&&d.length<150)({auth,ruleVersion}=JSON.parse(d))}catch{}
    if(t.conn||auth!==t.pass){
       try{c.send(JSON.stringify({deny:true}));setTimeout(()=>c.close(),250)}catch{}return;
    }
+   if(ruleVersion!==4){c.send(JSON.stringify({deny:true,update:true}));setTimeout(()=>c.close(),250);return}
    clearTimeout(end);bind(t,c);
    c.send(JSON.stringify({ok:true}));
  });
@@ -237,7 +247,7 @@ function launch(t,html,files){
    el('play').hidden=false;el('main').hidden=true;frame.focus();
  }
  const port=window.riderPort={
-   level:t.level,
+   level:t.level,overdrive:t.overdrive,
    finish:msg=>setTimeout(()=>fail(t,msg),60),
    read:async(path,o={})=>{
      if(!path.startsWith('./media/'))throw Error('不支持的资源。');
@@ -258,12 +268,12 @@ function launch(t,html,files){
    listen:fn=>{
      t.receive=fn;
      showGame();
-     port.send({type:'entered',name:t.name});
+     port.send({type:'entered',name:t.name,overdrive:t.overdrive});
    }
  });
  if(!t.solo&&!t.guest){
    const localWorker=window.riderBundle?URL.createObjectURL(new Blob([window.riderBundle.worker],{type:'text/javascript'})):null;
-   t.worker=new Worker(localWorker||'./match.js');
+   t.worker=new Worker(localWorker||'./match.js?v=4');
    if(localWorker)URL.revokeObjectURL(localWorker);
    t.worker.onerror=()=>fail(t,'房间引擎未能启动，请刷新网页。');
    t.worker.onmessage=({data:{i,m}})=>{if(t!==task)return;if(i===0)t.receive?.(m);else send(t,{match:m})};
@@ -280,7 +290,7 @@ el('start').onclick=async()=>{
  const solo=selected==='solo',asGuest=selected==='join';
  const invite=asGuest?inviteCode(el('invite').value):null;
  if(asGuest&&!invite)return say('请粘贴由本网页生成的完整邀请网址。');
- const t=task={solo,guest:asGuest,level:Number(el('level').value)};
+ const t=task={solo,guest:asGuest,level:Number(el('level').value),overdrive:!asGuest&&el('nitro').getAttribute('aria-pressed')==='true'};
  tabs.forEach(k=>el(k).disabled=true);
  say('');el('form').hidden=true;el('wait').hidden=false;
  t.limit=setTimeout(()=>fail(t,solo?'装配超时。请检查原版文件和浏览器图形加速。':'装配超时。请检查网络和浏览器图形加速，重新开房。'),210000);
