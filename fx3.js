@@ -1,6 +1,6 @@
 // UI effects are sampled in render time only. World anchors use the current camera.
 function riderFX(cat,opt){
- let panel,ctx,canvas,tip,charge,brace,armors,fill,old,acc=0,frames=0,lean=false,noise=35;
+ let blank=true, panel,ctx,canvas,tip,charge,brace,armors,fill,old,acc=0,frames=0,lean=false,noise=35;
  const rand=()=>((noise=(Math.imul(noise,1664525)+1013904223)>>>0)/4294967296);
  const marks=new WeakMap(),bits=[],rings=[],skids=[];
  const make=(tag,id,root)=>{const e=document.createElement(tag);e.id=id;root.appendChild(e);return e};
@@ -34,11 +34,13 @@ function riderFX(cat,opt){
  }
  function draw(dt,me){
    const w=innerWidth,h=innerHeight;
+   if(blank&&!bits.length&&!rings.length&&!skids.length&&!cars.some(c=>{const z=summit.of(c);return z.hit||z.pulse||z.charge||z.armed||z.guard||z.heat||z.rage||z.second||c.skid||z.broken.some(Boolean)||turbo.tech.body(c).brake}))return;
+   blank=false;
    const scale=Math.min(1,1600/w);if(canvas.width!==Math.round(w*scale)||canvas.height!==Math.round(h*scale)){canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale)}
    ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,w,h);
    const dot=p=>{const q=p.clone().project(camera);return q.z>1||q.z< -1?null:[(1+q.x)*w*.5,(1-q.y)*h*.5]};
    const time=performance.now()/1000;
-   const cut=lean||opt.low;
+   const cut=lean||opt.low||window.opt31?.lean;
    let shake=0;
    for(const c of cars){
      if(c.out||c.dead)continue;
@@ -49,7 +51,11 @@ function riderFX(cat,opt){
        if(c===me&&z.hit>m.hit&&opt.shake)shake=3;
        const tint=z.pulse>m.pulse?(z.tone==='ice'?'#5ce8ff':'#ff6734'):'#ffca68';
        rings.push({p:at,t:time,tint});
-       for(let j=0;j<(cut?7:29);j++)bits.push({p:at,v:V(rand()*24-12,3+rand()*10,rand()*24-12),t:time,tint});
+       const axis=side(c.a),f=front(c.a);
+       for(let j=0;j<(cut?6:22);j++){
+         const v=axis.clone().multiplyScalar((j%2?1:-1)*(3+rand()*11)).addScaledVector(f,rand()*6-3);
+         v.y=2+rand()*6;bits.push({p:at,v,t:time,tint});
+       }
      }
      m.pulse=z.pulse;m.hit=z.hit;
      if(time-m.t>.038){
@@ -95,8 +101,9 @@ function riderFX(cat,opt){
    ctx.globalAlpha=1;
    if(shake&&opt.shake&&renderer.domElement.animate)renderer.domElement.animate([{transform:'translate(3px,-2px)'},{transform:'translate(-2px,1px)'},{transform:'none'}],{duration:104});
    const drift=summit.of(me).second&&opt.blur!==false;
+   blank=!bits.length&&!skids.length&&!rings.length&&!drift&&!cars.some(c=>{const z=summit.of(c);return z.guard||z.armed||z.charge||z.second||z.rage});
    canvas.style.boxShadow=drift?'inset 0 0 8vw #fb472955':'';
-   if(drift&&!cut){ctx.globalCompositeOperation='screen';ctx.globalAlpha=.065;ctx.drawImage(renderer.domElement,-w*.021,-h*.021,w*1.042,h*1.042);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
+   // The GPU handles radial blur, avoiding a full WebGL-to-2D copy.
  }
  function textTo(n,t){if(n.textContent!==t)n.textContent=t}
  return dt=>{
@@ -109,14 +116,15 @@ function riderFX(cat,opt){
    textTo(panel.querySelector('b'),cat.skills[z.id][1]);textTo(panel.querySelector('small'),'战意 '+Math.floor(z.power));
    fill.style.transform='scaleX('+z.power/100+')';
    armors.forEach((n,i)=>{
+     if(n.dataset.damage!==(z.armor[i]<99.99?'yes':'no'))n.dataset.damage=z.armor[i]<99.99?'yes':'no';
      n.style.setProperty('--zone',z.broken[i]?'#ff7764':z.armor[i]<55?'#ffc15c':'#8ce2cf');
      textTo(n,['前','左','右','后'][i]+(z.broken[i]?'破':Math.ceil(z.armor[i])));
    });
    const keys=summit.buttons;
-   textTo(tip,z.second?'二段超频 · '+(s.limit/120).toFixed(1)+'s':z.charge?'蓄力 '+Math.floor(z.charge/1.8)+'% · 松开出击':z.heat?'过热 '+(z.heat/120).toFixed(1)+'s':z.show?z.ev:z.power>=100?(s.limit?'再按 K · 启动二段':'战意已满 · 超频后按 K'):z.chain>1?z.chain+' 连击':'连击 · 破甲 · 攒战意');
+   textTo(tip,z.second?'二段超频 · '+(s.limit/120).toFixed(1)+'s':z.charge?'蓄力 '+Math.floor(z.charge/1.8)+'% · 松开出击':z.heat?'过热 '+(z.heat/120).toFixed(1)+'s':z.show?z.ev:z.power>=100?(s.limit?'再按 K · 启动二段':'战意已满 · 超频后按 K'):z.chain>1?z.chain+' 连击':'');
    textTo(charge,keys[0]+' '+(z.charge?'释放':z.smashCD?(z.smashCD/120).toFixed(1)+'s':'蓄力'));
    textTo(brace,keys[1]+' '+(z.guard?'迎击':z.guardCD?(z.guardCD/120).toFixed(1)+'s':'格挡'));
-   charge.dataset.lit=z.charge||z.armed?'yes':'no';brace.dataset.lit=z.guard?'yes':'no';
+   const a=z.charge||z.armed?'yes':'no',b=z.guard?'yes':'no';if(charge.dataset.lit!==a)charge.dataset.lit=a;if(brace.dataset.lit!==b)brace.dataset.lit=b;
    draw(dt,c);
  };
 }

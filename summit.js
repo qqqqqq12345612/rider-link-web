@@ -2,7 +2,7 @@
 function installSummit(catalog){
  const port=parent.riderPort,states=new WeakMap();
  let rules=catalog.rules(),kits=[catalog.kit(port.setup?.kit),catalog.stock()],on=port.ruleset===3;
- const level=port.setup?.level??2,style=port.setup?.style??0;
+ let level=port.setup?.level??2,style=port.setup?.style??0;
  const active=()=>on&&!demo,seat=c=>c.seat??c.id;
  let render,infinite=false,recording=false;
  function hud(dt){if(on||render)(render??=visuals(catalog,port.fx||{}))(dt)}
@@ -227,6 +227,6 @@ function installSummit(catalog){
    recording=!demo&&mode!=='practice';
    if(active()&&!pvp)config.level=[0,1,2,2,2][level];
  }
- return {active,configure,of,bind,key,stage,step,after,bank,factor,trick,input,release,impact,before,collide,power,tactics,signature,save,beforeRace,
+ return {adjust(l,s){if(!pvp){level=l;style=s}},active,configure,of,bind,key,stage,step,after,bank,factor,trick,input,release,impact,before,collide,power,tactics,signature,save,beforeRace,
    hud,get infinite(){return infinite},get aiLabel(){return catalog.levels[level]+' AI'},get rules(){return rules},get buttons(){return controls.map(k=>k.replace('Digit',''))}};
 }

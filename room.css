@@ -63,3 +63,30 @@
 #rrDetail{position:absolute;bottom:115%;left:50%;transform:translateX(-50%);background:#0a1a29ed;color:#b4ffed;padding:8px 12px;border-radius:5px;font:500 12px/1.7 "Microsoft YaHei",sans-serif;white-space:pre-wrap;width:260px}
 #rrDetail[hidden]{display:none!important}
 @media(max-height:660px){#rr .rrSide{padding:12px}#rrMore{margin-top:6px;padding:4px 9px}}
+/* The room header and ready action stay in view. Only settings scroll. */
+#rr .rrSide:has(#rrRoom:not([hidden])){display:flex;flex-direction:column;overflow:hidden;padding:16px 20px;width:min(460px,94vw);background:linear-gradient(133deg,#192c41f7,#0a1727fb)}
+#rrRoom:not([hidden]){display:flex;flex:1 1 auto;min-height:0;flex-direction:column}
+#rrRoom>*{flex:none}
+#rr #rrScroller{min-height:52px;flex:1 1 auto;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#547080 transparent;padding:0 7px 6px 0;overscroll-behavior:contain}
+#rr #rrPeers{margin:8px 0}#rr #rrPeers div{padding:5px 10px;border-radius:3px}
+#rr #rrPeers em{color:#93e6d8}
+#rr #rrPath{margin:2px 0 6px}
+#rr #rrNumber{font-size:1.5em}
+#rr #rrReady{margin-top:5px;background:linear-gradient(110deg,#ffe1a5,#ffb655);color:#181512}
+#rr #rrInvite{margin:8px 0 0}
+#rr #rrInvite>div{flex-direction:row}
+#rr #rrURL{flex:1;min-width:0}
+#rr #rrCopy{color:#092327;background:#89ecda}
+#rr #rrInvite :is(input,button){width:auto}
+#rr #rrInfo{font-size:.77em!important}
+#rr #rrMsg:empty{display:none}#rr #rrMsg{max-height:8vh;overflow-y:auto}
+#rr #rrScroller select{height:2.48em;background:#102133}
+#rr #rrMore{margin-top:8px}#rr #rrMore summary{color:#ffdb91}
+#rrRace #rrStats{font-variant-numeric:tabular-nums}
+@media(max-height:670px){
+ #rr .rrSide:has(#rrRoom:not([hidden])){padding:10px 14px;max-height:97dvh;margin-right:1.6vw;width:min(400px,72vw)}
+ #rr .rrHeader{display:none}#rr .title{margin-top:0}
+ #rr #rrPeers{gap:2px;margin:3px 0}#rr #rrPeers div{padding:3px 6px}
+ #rr #rrReady{height:2.5em}
+}
+@media(max-height:450px){#rr #rrInfo,#rr #rrPath{display:none}#rr .rrSide:has(#rrRoom:not([hidden])){font-size:12px}}

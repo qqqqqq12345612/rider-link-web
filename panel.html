@@ -15,16 +15,16 @@
    <div class="rrRow sub"><button id="rrSolo">返回单机首页</button><button id="rrNotice">试玩声明</button></div>
   </div>
   <div id="rrRoom" hidden>
-   <div class="rrRow title"><div><small>好友房　/　房间码</small><b id="rrNumber"></b></div><button id="rrLeave">离开</button></div>
+   <div class="rrRow title"><div><small>好友房　/　核对码</small><b id="rrNumber"></b></div><button id="rrLeave">离开</button></div>
    <div id="rrPeers"><div></div><div></div></div>
    <div id="rrPath" hidden></div>
-   <div class="rrRow"><label>我的战车<select id="rrSlot"></select></label><label>驾驶模式<select id="rrMode"><option value="0">经典模式</option><option value="1">超频模式</option><option value="2">进阶 2.0</option><option value="3">巅峰 3.0</option></select></label></div>
+   <div id="rrScroller"><div class="rrRow"><label>我的战车<select id="rrSlot"></select></label><label>驾驶模式<select id="rrMode"><option value="0">经典模式</option><option value="1">超频模式</option><option value="2">进阶 2.0</option><option value="3">巅峰 3.0</option></select></label></div>
    <p id="rrBoost" hidden></p>
    <label id="rrEase" hidden><input type="checkbox" id="rrAssist" checked>我的高速回正辅助</label>
    <div class="rrRow"><label>比赛场地<select id="rrStage"></select></label><label>每局时长<select id="rrSeconds"><option value="60">60 秒</option><option selected value="90">90 秒</option><option value="120">120 秒</option><option value="180">180 秒</option><option value="0">无限</option></select></label></div>
    <div id="rrGarage"><button id="rrTune">改装车库</button><span id="rrAbility"></span></div>
    <details id="rrMore"><summary id="rrSummary">房间规则</summary><div id="rrOptions"></div><p id="rrLoadouts"></p></details>
-   <div id="rrInvite"><img id="rrQR" alt="扫码加入当前房间"><div><select id="rrNet" aria-label="邀请所用网络"></select><input id="rrURL" aria-label="邀请链接" readonly><button id="rrCopy">复制邀请链接</button></div></div>
+   </div><div id="rrInvite"><img id="rrQR" alt="扫码加入当前房间"><div><select id="rrNet" aria-label="邀请所用网络"></select><input id="rrURL" aria-label="邀请链接" readonly><button id="rrCopy">复制邀请链接</button></div></div>
    <p id="rrInfo"></p><button id="rrReady" class="primary">准备比赛</button>
   </div>
   <div role="status" id="rrMsg"></div>

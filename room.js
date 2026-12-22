@@ -53,7 +53,7 @@ window.installRiderRoom=function(){
  function updateLink(){
    el('QR').hidden=el('Net').hidden=true;
    el('URL').value=port.url;
-   el('Copy').textContent='复制好友链接';
+   el('Copy').textContent='复制完整邀请';
  }
  el('Copy').onclick=async()=>{
    try{await navigator.clipboard.writeText(port.url);msg('已复制。只发给你邀请的那位好友。')}
@@ -117,7 +117,7 @@ window.installRiderRoom=function(){
    el('Boost').textContent=turbo.profile(onlineVehicles[self.slot]).label+' · '+turbo.keyLabel()+(room.ruleset===3?' 氮气 · 2 蓄力 · 3 格挡 · 双击侧闪':room.ruleset===2?' 氮气 · S 急刹 · 双击 A / D 侧闪':' 轻点冲刺 / 长按喷射 / 满氮双击');
    rulesUI(self);
    el('Invite').hidden=seat!==0||!!room.people[1];
-   el('Info').textContent=!room.people[1]?'把上面的链接私发给一位好友，双方都准备后自动开赛。':'双方准备后自动开赛。'+(seat?'模式、场地和时长由房主选择。':'变更规则后，好友需重新准备。');
+   el('Info').textContent=!room.people[1]?'私发完整邀请给好友。双方准备后自动开赛。':'双方准备后自动开赛。'+(seat?'模式、场地和时长由房主选择。':'变更规则后，好友需重新准备。');
    el('Ready').textContent=self.ready?'已准备 · 点击取消':'准备比赛';
    el('Ready').disabled=room.stage!=='waiting'||blocked;
    if(!el('Invite').hidden)updateLink();
@@ -178,7 +178,9 @@ window.installRiderRoom=function(){
    const ms=v=>v===null?'测速中':(v<1?'<1':Math.round(v))+' ms';
    const m=link.metrics();
    const t='直连 '+ms(m.direct);
-   el('Stats').textContent=(room?.ruleset===3?'3.0':room?.ruleset===2?'2.0':code)+' · '+(seat===0?'主':'客')+' · '+t+(m.operation==null?'':' · 操作 '+ms(m.operation))+(fps?' · '+fps+' FPS':'');
+   const check=port.diagnose();
+   const hint=disconnected?'正在重连':check.loading?'加载素材':fps&&fps<42?'设备掉帧':m.direct>140||check.jitter>38?'网络波动':'连接稳定';
+   el('Stats').textContent=(seat===0?'主':'客')+' · '+hint+'　'+t+'  ⌃';
    if(!el('Detail').hidden){
      const v=port.diagnose(),issue=v.loading?'正在加载素材':fps&&fps<42?'帧率偏低，建议调低画质':m.direct>140?'网络延迟较高':v.jitter>38?'网络有波动':'连接稳定';
      el('Detail').textContent=t+' · 抖动 '+ms(v.jitter)+'\n操作 '+ms(m.operation)+' · '+fps+' FPS\n'+(v.bulk?'独立素材通道':'共用传输通道')+' · '+issue;

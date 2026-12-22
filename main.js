@@ -8,7 +8,7 @@ let selected='solo',task=null;
 const originPath=window.riderBundle?.site||location.origin+location.pathname.replace(/index\.html$/,'');
 async function component(n){
  if(window.riderBundle)return window.riderBundle[n];
- const res=await fetch('./'+n+(n==='index.json'?'':'?v=6'));if(!res.ok)throw Error('组件加载失败，请刷新页面。');
+ const res=await fetch('./'+n+(n==='index.json'?'':'?v=31'));if(!res.ok)throw Error('组件加载失败，请刷新页面。');
  return n==='index.json'?res.json():res.text();
 }
 let spec=component('index.json').catch(()=>null);
@@ -19,8 +19,26 @@ const library=gameLibrary({el,say,validate:async file=>{
  await verifyBytes(await fromDisk(t,':last'),t.spec.tail);
 }});
 const pit=riderPit(el);
-let inspect=false;
-el('previewBtn').onclick=()=>{if(!task){mode('solo');inspect=true;el('start').click();inspect=false}};
+let inspect=false,dock=false;
+const pref31=(key,v)=>{try{
+ const n='rider.31.'+key;
+ if(v===undefined)return localStorage.getItem(n);
+ localStorage.setItem(n,String(v));
+}catch{return null}};
+const lastLevel=pref31('quality');
+if(['-1','0','1','2','3','4'].includes(lastLevel))el('level').value=lastLevel;
+el('level').onchange=()=>pref31('quality',el('level').value);
+function sizeDock(){
+ if(!task?.dock||!document.body.classList.contains('dock31'))return;
+ const box=el('cockpit').getBoundingClientRect(),pane=el('play');
+ Object.assign(pane.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'});
+}
+new ResizeObserver(sizeDock).observe(el('cockpit'));
+window.addEventListener('resize',sizeDock);window.addEventListener('scroll',sizeDock,{passive:true});
+function clearDock(){if(task?.dock)finish('')}
+el('dockBtn').onclick=()=>{if(task)return;mode('solo');dock=true;inspect=true;el('start').click();inspect=dock=false};
+el('dismiss31').onclick=()=>clearDock();
+el('previewBtn').onclick=()=>{if(task?.dock&&task.visible){document.body.classList.remove('dock31');el('play').removeAttribute('style');el('main').hidden=true;task.dock=false;el('play').querySelector('iframe').contentWindow.opt31?.undock();return}if(!task){mode('solo');inspect=true;el('start').click();inspect=false}};
 const tabs=['solo','make','join'];
 const intro=[
  ['本地模式　 /　无需开房','单人游玩',el('summary').textContent,'开始单人游戏　→'],
@@ -35,12 +53,13 @@ function inviteCode(s){
  }catch{return null}
 }
 function mode(next){
- if(task)return;
+ if(task?.dock&&task.visible)clearDock();if(task)return;
  selected=next;say('');
  const guest=next==='join',solo=next==='solo';
  el('rules').hidden=guest;el('brains').hidden=!solo||driveMode!==3;
  tabs.forEach(k=>el(k).setAttribute('aria-selected',k===next));
  const copy=intro[tabs.indexOf(next)];
+ el('heroMode').textContent=guest?'好友直连':el(driveTabs[driveMode]).textContent;
  ['tagline','headline','summary','start'].forEach((id,i)=>el(id).textContent=copy[i]);
  el('driver').hidden=solo;el('localInfo').hidden=!solo;el('netInfo').hidden=solo;
  el('asGuest').hidden=!guest;el('name').placeholder=guest?'好友':'房主';
@@ -50,14 +69,14 @@ function mode(next){
 let driveMode=3;
 const driveTabs=['classic','nitro','pro','peak'];
 function selectDrive(i){
- driveMode=i;driveTabs.forEach((id,n)=>el(id).setAttribute('aria-pressed',n===i));
+ driveMode=i;pref31("mode",i);el("heroMode").textContent=el(driveTabs[i]).textContent;driveTabs.forEach((id,n)=>el(id).setAttribute('aria-pressed',n===i));
  el('nitroGuide').hidden=i===0;
  el('proGuide').hidden=el('assistBox').hidden=i<2;el('peakGuide').hidden=i!==3;el('brains').hidden=selected!=='solo'||i!==3;
  el('nitroGuide').querySelector('summary').textContent=i===3?'战斗指南与二段超频':i===2?'进阶操作与车型特性':'氮气用法与车型特性';
  el('ruleHelp').textContent=['保留原版驾驶、漂移与碰撞规则。','K 轻点冲刺 · 长按喷射 · 满氮双击超频 3 秒','K 氮气 · S 急刹 · 双击 A / D 侧闪 · Shift 漂移','2 蓄力 · 3 格挡 · K 超频 · S 急刹 · 双击 A / D 侧闪'][i];
 }
 driveTabs.forEach((id,i)=>el(id).onclick=()=>selectDrive(i));
-selectDrive(3);
+const lastMode=pref31('mode');selectDrive(['0','1','2','3'].includes(lastMode)?+lastMode:3);
 function syncHash(){
  if(task)return;
  if(location.hash.startsWith('#join='))el('invite').value=location.href;
@@ -76,6 +95,7 @@ function status(title,detail=''){el('status').textContent=title;el('progress').t
 function finish(message){
  const t=task;task=null;
  if(t){
+   document.body.classList.remove('dock31');el('play').removeAttribute('style');
    t.leaving=true;retire(t);clearTimeout(t.limit);
    tabs.forEach(k=>el(k).disabled=false);
    try{t.worker?.terminate();t.peer?.destroy()}catch{}
@@ -136,7 +156,8 @@ async function provide(t,req){
    if(t.conn!==session)return;
    const dc=t.mediaReady&&t.bulk?.readyState==='open'?t.bulk:session.dataChannel;
    for(let p=0;p<bytes.length;p+=16380){
-     while(dc.readyState==='open'&&dc.bufferedAmount>(t.racing?49152:320000))await nap(4);
+     while(dc.readyState==='open'&&task===t&&t.conn===session&&
+      (dc.bufferedAmount>(t.racing?32768:393216)||t.racing&&session.dataChannel.bufferedAmount>8192))await nap(4);
      if(task!==t||t.conn!==session||dc.readyState!=='open')return;
      const a=bytes.subarray(p,p+16380),block=new Uint8Array(a.length+4);
      new DataView(block.buffer).setUint32(0,req.n);block.set(a,4);dc.send(block.buffer);
@@ -174,7 +195,7 @@ function message(t,d){
    if(!t.guest||!r||d.byteLength<5||d.byteLength>16384||new DataView(d).getUint32(0)!==r.n)return;
    if(r.at+d.byteLength-4>r.data.length)return cancelIO(t,'资源校验失败。');
    r.data.set(new Uint8Array(d,4),r.at);r.at+=d.byteLength-4;r.arm();
-   if(r.key.startsWith(':'))el('progress').textContent='正在从好友读取本局程序　'+Math.floor(r.at/r.data.length*100)+'%';
+   if(r.key.startsWith(':')&&((r.at/16380)%12===0||r.at===r.data.length))el('progress').textContent='正在从好友读取本局程序　'+Math.floor(r.at/r.data.length*100)+'%';
    return;
  }
  if(typeof d!=='string'||d.length>4096)return;
@@ -218,7 +239,17 @@ function read(t,key){
     r.arm();send(t,{ask:{path:key,n}});
  }));
  t.queue=job.catch(()=>{t.cache.delete(key)});
- t.cache.set(key,job);return job;
+ t.cache.set(key,job);
+ // The guest keeps a bounded working set. Pending requests retain their own buffers.
+ job.then(data=>{
+   t.kept??=new Map();t.kept.set(key,data.byteLength);
+   let bytes=0;for(const n of t.kept.values())bytes+=n;
+   for(const [k,n] of t.kept){
+     if(bytes<64*1024*1024)break;
+     t.cache.delete(k);t.kept.delete(k);bytes-=n;
+   }
+ },()=>{});
+ return job;
 }
 async function verifyBytes(b,hash){
  const digest=await crypto.subtle.digest('SHA-256',b);
@@ -233,10 +264,17 @@ function launch(t,html,files){
  const frame=document.createElement('iframe');
  function showGame(){
    guard(t);clearTimeout(t.limit);
-   el('play').hidden=false;el('main').hidden=true;frame.focus();
+   t.visible=true;el('play').hidden=false;
+   if(t.dock){document.body.classList.add('dock31');el('wait').hidden=true;el('form').hidden=false;
+     tabs.forEach(k=>el(k).disabled=false);sizeDock();
+   }else el('main').hidden=true;frame.focus();
  }
  const port=window.riderPort={
-   level:Math.max(0,t.level),preview:t.preview,setup:pit.setup(),garage:pit.garage,profile:pit.profile,record:pit.record,fx:{...pit.fx(),low:t.level<0,...(t.level<0?{blur:false,trails:false,shake:false}:{})},ruleset:t.ruleset,overdrive:t.ruleset>0,assist:t.assist,
+   dock:t.dock,smart:t.level===4,timing:k=>{
+     if(task!==t||t.visible)return;
+     const step={body:[.55,'正在生成战车模型和展台'],scene:[.8,'正在初始化材质与光照'],menu:[1,'准备就绪']}[k];
+     if(step){el('progress').textContent=step[1];el('wait').style.setProperty('--loaded',step[0])}
+   },level:t.level===4?1:Math.max(0,t.level),preview:t.preview,setup:pit.setup(),garage:pit.garage,profile:pit.profile,record:pit.record,fx:{...pit.fx(),low:t.level<0,...(t.level<0||pit.fx().stable?{blur:false,trails:false,shake:false}:{}),...(pit.fx().stable?{fov:false}:{})},ruleset:t.ruleset,overdrive:t.ruleset>0,assist:t.assist,
    finish:msg=>setTimeout(()=>fail(t,msg),60),
    read:async(path,o={})=>{
      if(!path.startsWith('./media/'))throw Error('不支持的资源。');
@@ -250,7 +288,7 @@ function launch(t,html,files){
    url:originPath+'#join='+t.id+'.'+t.pass,
    diagnose(){const q=t.delays;return {jitter:q.length>1?q.slice(1).reduce((a,v,i)=>a+Math.abs(v-q[i]),0)/(q.length-1):0,bulk:!!t.bulk,loading:!!(t.io||t.busy),queue:t.conn?.dataChannel.bufferedAmount||0}},
    rtt(){return t.delays.length?t.delays.slice().sort((a,b)=>a-b)[Math.floor(t.delays.length/2)]:null},
-   quality(){return ['流畅','标准','高清','极致'][t.level]||'极致流畅'},
+   quality(){return ['流畅','标准','高清','极致','智能'][t.level]||'极致流畅'},
    send:m=>{
      if(t!==task)return;
      if(m.type==='leave'){send(t,{bye:true});t.leaving=true}
@@ -269,7 +307,7 @@ function launch(t,html,files){
  });
  if(!t.solo&&!t.guest){
    const localWorker=window.riderBundle?URL.createObjectURL(new Blob([window.riderBundle.worker],{type:'text/javascript'})):null;
-   t.worker=new Worker(localWorker||'./match.js?v=6');
+   t.worker=new Worker(localWorker||'./match.js?v=31');
    if(localWorker)URL.revokeObjectURL(localWorker);
    t.worker.onerror=()=>fail(t,'房间引擎未能启动，请刷新网页。');
    t.worker.onmessage=({data:{i,m}})=>{
@@ -278,6 +316,7 @@ function launch(t,html,files){
      else {retain(t,m);send(t,{match:m})}
    };
  }
+ el('wait').style.setProperty('--loaded',.4);
  const page=window.patchRider(html,n=>files[n],true,t.solo);
  frame.allow=t.solo?'fullscreen; autoplay':'fullscreen; autoplay; clipboard-write';
  frame.title=t.solo?'单人游玩':'好友对战';
@@ -286,11 +325,13 @@ function launch(t,html,files){
  status('正在装配战车',t.solo?'正在从本机读取战车和场地…':'保持页面在前台。加载时间取决于设备性能和房主的上传速度。');
 }
 el('start').onclick=async()=>{
+ if(task?.dock&&task.visible)clearDock();
  if(task)return;
+ el('wait').style.setProperty('--loaded',.1);
  const solo=selected==='solo',asGuest=selected==='join';
  const invite=asGuest?inviteCode(el('invite').value):null;
  if(asGuest&&!invite)return say('请粘贴由本网页生成的完整邀请网址。');
- const t=task={solo,preview:inspect,guest:asGuest,level:Number(el('level').value),ruleset:asGuest?0:driveMode,assist:el('assist').checked};
+ const t=task={solo,dock,preview:inspect,guest:asGuest,level:Number(el('level').value),ruleset:asGuest?0:driveMode,assist:el('assist').checked};
  tabs.forEach(k=>el(k).disabled=true);
  say('');el('form').hidden=true;el('wait').hidden=false;
  t.limit=setTimeout(()=>fail(t,solo?'装配超时。请检查原版文件和浏览器图形加速。':'装配超时。请检查网络和浏览器图形加速，重新开房。'),210000);
@@ -301,7 +342,8 @@ el('start').onclick=async()=>{
    if(!asGuest&&!t.file)return fail(t,'请先选择电脑上已有的 r10 网页版 HTML 文件。');
    t.spec=await gameSpec();
    guard(t);
-   const getCode=async()=>await verified(t,':first',t.spec.top)+await verified(t,':last',t.spec.tail);
+   el('wait').style.setProperty('--loaded',.24);
+   const getCode=async()=>{const v=await Promise.all([verified(t,':first',t.spec.top),verified(t,':last',t.spec.tail)]);return v.join('')};
    let code=t.file?await getCode():null;
    guard(t);
    if(solo)return launch(t,code,null);

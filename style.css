@@ -73,3 +73,56 @@ h1{font-size:clamp(48px,5.65vw,86px);margin:10px 0 16px;letter-spacing:.04em}
 @media(max-width:920px){.layout{gap:3%}.actions{flex-wrap:wrap}.card{padding:20px}.ruleChoices button{font-size:12px}.ruleChoices svg{display:none}}
 @media(max-width:760px){.layout{display:flex;flex-direction:column;align-items:stretch;gap:14px}.actions{margin-top:9px}.mechanism,.intro h1,.intro p,header nav span{display:none}header{height:62px}header b{font-size:17px;letter-spacing:0}header nav button,.actions button{font-size:12px;padding:7px 10px}header nav{gap:4px}.intro{display:block}.actions{justify-content:space-between;margin:0}.ruleChoices{display:grid;grid-template-columns:1fr 1fr}.ruleChoices button{font-size:14px}#brains label{display:block}#brains select{width:100%}#pit{padding:13px}.parts,.records{grid-template-columns:1fr 1fr;gap:0 10px}#pit button{font-size:12px;padding:8px}#pit .parts span,#pit .parts select{width:100%}#pit select{font-size:12px;padding:6px 2px}#pit small{font-size:11px}.records{gap:5px}}
 @media(min-width:761px) and (max-height:820px){.layout{padding:16px 0}.mechanism{max-width:385px}header{height:60px}.card{padding:18px 24px}.row{margin:9px 0}.card p{margin:5px 0}#brains{margin:8px 0}.intro p{margin:8px 0}footer{padding:9px 0}}
+
+/* 3.1. Keep focus and controls legible even if the live model is not loaded. */
+:root{--ice:#87eddb;--amber:#ffd285}
+body{background:radial-gradient(ellipse at 8% 34%,#1d3a4f66,transparent 51%),linear-gradient(122deg,#08101a 12%,#101e30 66%,#0a121d);min-height:100dvh}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.28;background-image:linear-gradient(110deg,transparent 42%,#50748e22 42.15%,transparent 42.25%),linear-gradient(110deg,transparent 44%,#50748e22 44.1%,transparent 44.2%)}
+header{border-bottom:1px solid #344757}header b{color:#fff4dc}
+#heroMode{font-size:.72em;letter-spacing:.015em;color:#fff1cf}#headline{font-size:.91em}
+#summary{font-size:15px;max-width:440px;line-height:1.66}
+.card{border-radius:15px;background:linear-gradient(142deg,#182b40,#101c2c 69%);border-color:#41576c;box-shadow:0 18px 76px #0003}
+#start{background:linear-gradient(106deg,#ffe3a9,#ffb95b);box-shadow:0 4px 19px #faba5514}
+.ruleChoices button[aria-pressed=true]{background:var(--ice);color:#10282e;box-shadow:0 2px 16px #5aead71c}
+#cockpit{position:relative;filter:none;max-width:480px;aspect-ratio:2.32;background:radial-gradient(ellipse at 46% 50%,#29788d29,transparent 69%);border-bottom:1px solid #46607360}
+#cockpit svg{max-height:100%;pointer-events:none}
+#dockBtn{position:absolute;bottom:6%;right:0;z-index:1;border:1px solid #76dcca80;border-radius:7px;padding:8px 15px;background:#0b1a2bec;font-size:13px;color:var(--ice);font-weight:bold}
+#dismiss31,.dock31 #dockBtn,.dock31 #cockpit svg{display:none}
+.dock31 #dismiss31{display:block}
+.dock31 #cockpit{max-width:100%;aspect-ratio:1.82;border:0}
+.dock31 #play{position:fixed;inset:auto;overflow:hidden;border-radius:13px;box-shadow:0 0 0 1px #48627b}
+.dock31 #play iframe{position:absolute;inset:0;width:100%;height:100%}
+.dock31 .actions{flex-wrap:wrap}.dock31 .actions button{padding:8px 11px;font-size:13px}
+#wait .launchRail{height:5px;border-radius:10px;overflow:hidden;width:84%;margin:0 auto 30px;background:#47607670}
+#wait .launchRail i{display:block;background:linear-gradient(90deg,#68d9cd,#ffda92);transform-origin:left;transition:transform .3s;transform:scaleX(var(--loaded,.08));height:100%}
+#pit:has(#Delta31){width:min(900px,94vw)}
+#Delta31{background:#0c1929;border:1px solid #34495e;border-radius:10px;padding:12px 18px}
+#Delta31 .budget{margin:1px 0 13px}#Delta31 .budget span,#Delta31 p{font-size:12px;color:#acbed2}
+.stat31{display:grid;grid-template-columns:5.3em 1fr 7em;align-items:center;margin:9px 0;font-size:13px}
+.stat31 i{display:block;height:5px;background:linear-gradient(to right,#70ded0 var(--pct),#32465c var(--pct));border-radius:2px;position:relative}
+.stat31 i:after{content:"";position:absolute;top:-3px;width:2px;left:var(--was);height:11px;background:#fff}
+#Delta31 small{margin:0;text-align:right;font:13px Consolas,monospace;color:#a4bcd1}
+#Delta31 b{color:#ffda95}#Delta31 [data-better="1"]{color:#7defcf}#Delta31 [data-better="-1"]{color:#ffa38a}
+#Delta31 [data-better="0"]{color:#f0f6fb}
+#pit .switch select{width:auto;padding:4px 16px}#pit .switch:has(:disabled){opacity:.47}
+#pitBody:has(#Delta31)>.fit{position:sticky;bottom:-1px;padding:9px 5px;background:#102135fa;border-top:1px solid #314252}
+@media(min-width:920px){
+ #pitBody:has(#Delta31){display:grid;grid-template-columns:1.14fr 1fr;gap:5px 24px;align-content:start}
+ #pitBody:has(#Delta31)>*{grid-column:1/-1}
+ #pitBody:has(#Delta31) .parts{grid-column:1;grid-template-columns:1fr;gap:0;margin:0}
+ #pitBody:has(#Delta31) .parts label{padding:7px 0}
+ #pitBody:has(#Delta31) .parts select{padding:6px 12px}
+ #pitBody:has(#Delta31) .parts small{margin-top:3px}
+ #pitBody #Delta31{grid-column:2;align-self:center}
+ #pit .stat31{margin:15px 0}
+}
+@media(max-width:760px){.dock31 #cockpit{display:block;width:100%;margin:0 0 10px}#dockBtn{display:none}}
+@media(prefers-reduced-motion:reduce){.rotor{animation:none!important}}
+#Delta31 b,#Delta31 .budget b{font-size:14px;letter-spacing:0;font-style:normal}
+#Delta31 .stat31 b{font:700 13px Consolas,monospace}
+#Delta31 .stat31 i,.launchRail i{width:100%;margin:0;box-shadow:none;transform:none}
+#Delta31 small{white-space:nowrap}
+#Delta31 .stat31{grid-template-columns:4.8em minmax(40px,1fr) 7.3em}
+#pit:has(#Delta31) #pitBody{max-height:calc(92dvh - 144px)}
+#pit:has(#Delta31) #pitBody .fit{box-shadow:0 -4px 8px #0b192b55}
+#pit .parts select{line-height:1.35}

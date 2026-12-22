@@ -13,13 +13,13 @@ function riderPit(el){
    if(x?.version!==3||!Array.isArray(x.slots)||x.slots.length!==3||!x.slots.every(a=>cat.cost(a)<=100)||!Array.isArray(x.rounds))throw Error('请选择 3.0 的存档');
    return {version:3,active:[0,1,2].includes(x.active)?x.active:0,slots:x.slots.map(cat.kit),rounds:x.rounds.slice(-1500).map(safeRound),
     level:cat.levels[x.level]?Number(x.level):2,style:cat.styles[x.style]?Number(x.style):0,
-    fx:{fov:x.fx?.fov!==false,shake:x.fx?.shake!==false,blur:x.fx?.blur!==false,trails:x.fx?.trails!==false,auto:x.fx?.auto!==false}};
+    fx:{compact:x.fx?.compact===true,stable:x.fx?.stable===true,alpha:[.76,.86,.96,1].includes(x.fx?.alpha)?x.fx.alpha:.96,scale:[.85,1,1.1].includes(x.fx?.scale)?x.fx.scale:1,fov:x.fx?.fov!==false,shake:x.fx?.shake!==false,blur:x.fx?.blur!==false,trails:x.fx?.trails!==false,auto:x.fx?.auto!==false}};
  }
  const initial=()=>read({version:3,slots:seeds,rounds:[]});
  let db=initial(),limited=false;
  try{const saved=localStorage.getItem(storeKey);if(saved)db=read(JSON.parse(saved))}catch{limited=true}
  const modal=el('pit'),body=el('pitBody'),tip=el('pitTip'),option=(v,t)=>new Option(t,v);
- let callback=null,last=null,chosen=0,sample=0,work=[];
+ let callback=null,last=null,chosen=0,sample=0,work=[],draft31=[];
  function save(){
    try{localStorage.setItem(storeKey,JSON.stringify(db));limited=false}catch{limited=true}
    el('kitName').textContent='方案 '+(db.active+1)+'　·　'+cat.cost(db.slots[db.active])+' / 100';
@@ -36,7 +36,7 @@ function riderPit(el){
  }
  modal.onclose=()=>{callback=null;el('play').querySelector('iframe')?.focus()};
  function garage(fn){
-   callback=fn;chosen=db.active;work=db.slots[chosen].slice();paint();show('改装车库');
+   callback=fn;chosen=db.active;draft31=db.slots.map(s=>s.slice());work=draft31[chosen];paint();show('改装车库');
  }
  function paint(){
    body.innerHTML='<div class="presets"></div><div class="budget"><span>改装预算</span><strong id="credits"></strong></div><progress id="points" max="100"></progress><div class="parts"></div><div class="fit"><button id="stock">恢复原厂</button><button id="fit">保存并装配</button></div><p class="fine">方案适用于所选战车。房主关闭改装后双方使用原厂部件。基础车型的各款涂装共用同一被动。</p><div class="skillRow"><select aria-label="查看战车技能" id="skillCar"></select><strong id="perkName"></strong></div><p id="perk"></p>';
@@ -45,10 +45,30 @@ function riderPit(el){
    el('skillCar').onchange();
    db.slots.forEach((a,i)=>{
      const bt=document.createElement('button');bt.id='preset'+i;bt.textContent='方案 '+(i+1)+(db.active===i?' · 已装配':'');bt.setAttribute('aria-pressed',i===chosen);
-     bt.onclick=()=>{chosen=i;work=a.slice();paint();tip.textContent=''};body.querySelector('.presets').append(bt);
+     bt.onclick=()=>{chosen=i;work=draft31[i];paint()};body.querySelector('.presets').append(bt);
    });
+   const stats31=a=>{
+     const [e,b,t,r,n,k]=a;
+     return [
+       ['极速修正', (e===1?1.15:e===2?.95:e===3?1.05:e===4?.95:1)*(n===3?.97:1)],
+       ['加速修正',(e===1?.92:e===2?1.25:e===3?1.1:1)*(r===1?1.1:r===2?.88:1)],
+       ['转向修正',(e===3?.9:1)*(b===1?.95:1)*(t===1?.96:t===3?1.15:1)*(r===1?1.07:r===3?.9:1)*(k===3?1.04:1)],
+       ['抓地修正',t===1?1.3:t===2?.88:t===3?.92:1],
+       ['氮气容量',n===1?1.25:n===2?.9:1],
+       ['回氮速度',n===1?.85:n===2?1.45:1]
+     ];
+   };
+   const summary=document.createElement('section');summary.id='Delta31';
+   body.querySelector('.parts').after(summary);
+   function compare(n){
+     const before=stats31(db.slots[db.active]),now=stats31(work);
+     summary.innerHTML='<div class="budget"><b>整车参数</b><span>已装配　→　当前草稿</span></div>'+now.map(([name,f],j)=>{
+       const x=Math.round(before[j][1]*100),y=Math.round(f*100);
+       return '<div class="stat31"><span>'+name+'</span><i style="--pct:'+Math.min(100,y*.66)+'%;--was:'+Math.min(100,x*.66)+'%"></i><small>'+x+' → <b data-better="'+Math.sign(y-x)+'">'+y+(j===4?'':'%')+'</b></small></div>';
+     }).join('')+'<p>原厂修正为 100%。受击、反击等条件效果请看部件说明。</p><b>'+(n>100?'超预算 '+(n-100)+' 点':'可用 '+(100-n)+' 点')+'</b>';
+   }
    function calc(){
-     const n=cat.cost(work);el('points').value=n;el('credits').textContent=n+' / 100';el('fit').disabled=n>100;
+     const n=cat.cost(work);compare(n);el('points').value=n;el('credits').textContent=n+' / 100';el('fit').disabled=n>100;
      el('credits').style.color=n>100?'#ff907a':'#92efdc';tip.textContent=n>100?'预算超出 '+(n-100)+' 点，请替换部件。':'';
    }
    cat.parts.forEach(([label,...options],i)=>{
@@ -58,7 +78,7 @@ function riderPit(el){
      node.onchange=()=>{work[i]=+node.value;row.querySelector('small').textContent=options[work[i]][2];calc()};
      node.onchange();body.querySelector('.parts').append(row);
    });
-   el('stock').onclick=()=>{work=cat.stock();paint()};
+   el('stock').onclick=()=>{work=draft31[chosen]=cat.stock();paint()};
    el('fit').onclick=()=>{
      if(cat.cost(work)>100)return;
      db.slots[chosen]=work.slice();db.active=chosen;save();callback?.(work.slice());modal.close();
@@ -66,9 +86,19 @@ function riderPit(el){
  }
  function options(){
    body.innerHTML='<p class="fine">这些选项只改变本机画面。画质可在大厅单独选择。</p>';
-   for(const [k,n] of Object.entries({fov:'动态视野',shake:'碰撞震屏',blur:'二段超频动态模糊',trails:'高速车身残影',auto:'低帧率自动减少粒子'})){
+   for(const [k,n] of Object.entries({stable:'稳定镜头 · 关闭动态视野、震屏、模糊和残影',compact:'精简战斗仪表',fov:'动态视野',shake:'碰撞震屏',blur:'二段超频动态模糊',trails:'高速车身残影',auto:'低帧率自动减少粒子'})){
      const row=document.createElement('label');row.className='switch';row.textContent=n;
-     const node=document.createElement('input');node.type='checkbox';node.checked=db.fx[k];node.onchange=()=>{db.fx[k]=node.checked;save()};row.append(node);body.append(row);
+     const node=document.createElement('input');node.type='checkbox';node.id='fx31_'+k;node.checked=db.fx[k];node.onchange=()=>{db.fx[k]=node.checked;save();syncFx31()};row.append(node);body.append(row);
+   }
+   function syncFx31(){for(const id of ['shake','blur','fov','trails']){
+     const node=el('fx31_'+id);node.disabled=db.fx.stable;node.checked=!db.fx.stable&&db.fx[id];
+   }}
+   syncFx31();
+   for(const [id,title,values] of [['scale','技能仪表大小',[.85,1,1.1]],['alpha','技能仪表不透明度',[.76,.86,.96,1]]]){
+     const l=document.createElement('label');l.className='switch';l.textContent=title;
+     const s=document.createElement('select');s.id='fx31_'+id;
+     for(const v of values)s.add(new Option(Math.round(v*100)+'%',v));s.value=db.fx[id];
+     s.onchange=()=>{db.fx[id]=Number(s.value);save()};l.append(s);body.append(l);
    }
    body.insertAdjacentHTML('beforeend','<p class="fine">巅峰模式在战意满 100 后可二段超频。完美漂移 +10，极限闪避或精准格挡 +20，高速撞击 +10，破甲或反击 +15。先满氮双击 K，再在极限超频中按一次 K。</p>');
    show('画面与操作');
