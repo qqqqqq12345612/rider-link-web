@@ -906,7 +906,7 @@ function dial(t){
    }
    if(a?.deny){
      if(t.since){drop();return}
-     t.refuse(a.update?'双方需要 3.0 版，请刷新后重新开房。':'房间已满或邀请无效。');
+     t.refuse(a.update?'双方联机版本不兼容。请双方打开最新版大厅，重新开房并发送新邀请。':'房间已满或邀请无效。');
    }
  });
 }
