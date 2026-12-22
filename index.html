@@ -3,27 +3,34 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
-<title>骑刃王 2.0 · 单人游玩与好友联机</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=5">
-<script defer src="peerjs.min.js"></script><script defer src="race2.js?v=5"></script><script defer src="nitro.js?v=5"></script><script defer src="patch.js?v=5"></script><script defer src="library.js?v=3"></script><script defer src="main.js?v=5"></script></head>
+<title>骑刃王 3.0 · 单人游玩与好友联机</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=6">
+<script defer src="peerjs.min.js"></script><script defer src="catalog.js?v=6"></script><script defer src="summit.js?v=6"></script><script defer src="fx3.js?v=6"></script><script defer src="pit.js?v=6"></script><script defer src="link3.js?v=6"></script><script defer src="race2.js?v=6"></script><script defer src="nitro.js?v=6"></script><script defer src="patch.js?v=6"></script><script defer src="library.js?v=3"></script><script defer src="main.js?v=6"></script></head>
 <body>
 <main id="main">
-<header><b><i></i>骑刃王 2.0</b><span>R10　 /　游戏大厅</span></header>
+<header><b><i></i>骑刃王 3.0</b><nav><button id="fxBtn">画面设置</button><button id="profile">车手档案　<span id="count3"></span></button></nav></header>
 <div class="layout"><section class="intro">
 <p class="green" id="tagline">本地模式　 /　无需开房</p>
-<h1>骑刃王<br><em id="headline">单人游玩</em></h1>
+<h1><span>巅峰对决</span><br><em id="headline">单人游玩</em></h1>
 <p id="summary">进入原版菜单，挑战电脑对手，试试 2V2 人机、擂台赛和激斗赛，或去练习场试车。</p>
-<div class="track" aria-hidden="true">
-<svg viewBox="0 0 410 160" fill="none"><g transform="skewX(-24) translate(40 0)">
-<rect x="35" y="9" width="325" height="139" rx="68" stroke="#538783" stroke-width="1"/>
-<rect x="47" y="21" width="301" height="115" rx="56" stroke="#4cac9a" stroke-dasharray="6 5"/>
-<rect x="63" y="37" width="269" height="83" rx="40" stroke="#69e4bb" stroke-width="3"/>
-<rect x="78" y="52" width="239" height="53" rx="26" stroke="#508187" stroke-width="1"/>
-<rect x="106" y="72" width="183" height="12" rx="6" fill="#203547"/>
-<path d="M122 37 L146 37 L137 30 M146 37 L137 44" stroke="#fff" stroke-width="3"/>
-<path d="M281 120 L253 120 L263 112 M253 120 L263 128" stroke="#ffbd6a" stroke-width="4"/>
-<path d="M170 54V6 M176 54V6 M182 54V6" stroke="#d6eee7" stroke-width="3" stroke-dasharray="4 4"/></g></svg>
-</div>
+<div class="mechanism" aria-hidden="true">
+<svg viewBox="0 0 500 208" fill="none">
+ <defs>
+ <linearGradient id="ti" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#effaff"/><stop offset=".33" stop-color="#a5c2ce"/><stop offset=".39" stop-color="#405461"/><stop offset=".74" stop-color="#284052"/><stop offset="1" stop-color="#9ac6d7"/></linearGradient>
+ <linearGradient id="edge" y2="1" x2="0"><stop stop-color="#fff0ae"/><stop offset=".55" stop-color="#ffb451"/><stop offset="1" stop-color="#af4517"/></linearGradient>
+ <g id="fin"><path d="M-13 -42L-26 -87 18 -138 5 -102 25 -81 27 -50Z" fill="url(#ti)" stroke="#b9e7f7" stroke-width="1.25"/><path d="M-25 -87L18 -138 6 -106 -16 -77 -6 -50Z" fill="url(#edge)"/><path d="M-11 -83L2 -100 17 -78 10 -60Z" fill="#0c1d2e" stroke="#25384f"/><path d="M-5 -82L1 -89 9 -77 6 -71Z" fill="#89ffe9"/></g>
+ <g id="blade">
+ <circle r="83" fill="#10233a" stroke="#71b8c0" stroke-width="4"/>
+ <use href="#fin"/><use href="#fin" transform="rotate(45)"/><use href="#fin" transform="rotate(90)"/><use href="#fin" transform="rotate(135)"/><use href="#fin" transform="rotate(180)"/><use href="#fin" transform="rotate(225)"/><use href="#fin" transform="rotate(270)"/><use href="#fin" transform="rotate(315)"/>
+ <circle r="56" fill="#101e31" stroke="url(#ti)" stroke-width="10"/><circle r="45" stroke="#fdba5c" stroke-width="5" stroke-dasharray="30 5.34"/><circle r="34" fill="url(#ti)" stroke="#0e2736" stroke-width="6"/><path d="M-22 0L-11 -20H11L22 0 11 20H-11Z" fill="#051f2c" stroke="#77fff0" stroke-width="2"/><circle r="10" fill="#92fff0"/></g>
+ </defs>
+ <g stroke="#59e9d2" opacity=".32"><path d="M0 125H360M44 81H341M91 40H360M12 172H329M23 99H290M200 11H338"/></g>
+ <g transform="translate(285 102) rotate(-13) scale(1.23 .63)">
+ <circle r="153" stroke="#77ebd5" stroke-width="1" opacity=".56"/><circle r="164" stroke="#75caca" stroke-dasharray="2 10" opacity=".5" stroke-width="4"/>
+ <use href="#blade" transform="translate(-4 14)" opacity=".42"/><use href="#blade" class="rotor"/></g>
+ <path d="M10 143H163M52 151H217M164 57H203" stroke="#ffb259" stroke-width="2"/>
+</svg></div>
+<div class="actions"><button id="garageBtn">改装车库 <span id="kitName"></span></button><button id="previewBtn">3D 展厅　↗</button></div>
 </section><section class="card">
 <div role="tablist" aria-label="选择游戏模式"><button role="tab" aria-selected="true" id="solo">单人游玩</button><button role="tab" aria-selected="false" id="make">创建房间</button><button role="tab" aria-selected="false" id="join">加入好友</button></div>
 <div id="form">
@@ -31,11 +38,13 @@
  <div class="ruleChoices" role="group" aria-label="驾驶模式">
   <button id="classic" aria-pressed="false">经典模式</button>
   <button id="nitro" aria-pressed="false"><svg width="13" height="17" viewBox="0 0 13 17" aria-hidden="true"><path fill="currentColor" d="M6 0h6L7.5 6H13L2 17l3-8H0z"/></svg>超频模式</button>
-  <button id="pro" aria-pressed="true">进阶 2.0</button>
+  <button id="pro" aria-pressed="false">进阶 2.0</button><button id="peak" aria-pressed="true">巅峰 3.0</button>
  </div>
  <p id="ruleHelp">K 氮气 · S 急刹 · 双击 A / D 侧闪 · Shift 漂移</p>
  <label id="assistBox"><input id="assist" type="checkbox" checked>高速回正辅助<small>松开方向键时生效</small></label>
+ <div id="brains"><label>AI 难度<select id="cpuLevel"></select></label><label>战术<select id="cpuStyle"></select></label></div>
  <details id="nitroGuide" hidden><summary>氮气用法与车型特性</summary>
+  <div id="peakGuide"><p>按住 2 蓄力，松开消耗 10 点氮气，在 0.88 秒内正面撞击。蓄满 1.5 秒可增伤 45%。对撞前 0.25 秒按 3 格挡，成功后可反击。</p><p>连续分离再命中可连击，反复攻击同侧可破甲 5 秒。战意满 100 时，在极限超频期间再按 K，启动二段超频 1.5 秒，随后过热 5 秒。车型被动和部件在改装车库查看。</p></div>
   <div id="proGuide"><p>漂移时按住 Shift 和方向键，指针到达金色区间时松开 Shift，可获得额外推力和氮气。高速按 S 可急刹并中断喷射，极限超频提前中断仍需冷却。</p><p>行驶中快速双击 A 或 D，消耗 15% 氮气向侧面闪避，成功避开来车可回补 20%。腾空时可用 A / D 微调落地方向。重车更抗击退，轻车转向更快。正面更耐撞，要保护侧面和车尾。</p></div>
   <p>轻点 K 消耗 20% 立即冲刺。长按 K 每秒消耗 15%，极速约为双击 W 加速的 1.5 倍。满氮时快速双击 K 可达约 2 倍，持续 3 秒，随后冷却 5 秒。速度越高越难转弯，正面高速撞击能把对手推得更远。</p>
   <p>停喷每秒恢复 3%。成功漂移回 10%，高速撞击回 15%，防守反击回 20%，高速贴边回 5%。</p>
@@ -51,7 +60,7 @@
  <div class="fileActions"><button type="button" id="once" hidden>仅本次使用</button><button type="button" id="forget" hidden>忘记此文件</button></div>
 </div>
 <div id="included" hidden><b>游戏已就绪</b><span>R10 · 本机版</span></div>
-<div class="row"><label for="level">画质</label><select id="level"><option value="0">流畅 · 减少卡顿</option><option value="1">标准</option><option value="2">高清</option></select></div>
+<div class="row"><label for="level">画质</label><select id="level"><option value="-1">极致流畅</option><option value="0" selected>流畅 · 减少卡顿</option><option value="1">标准</option><option value="2">高清</option><option value="3">极致</option></select></div>
 <button id="start">开始单人游戏　→</button>
 </div>
 <div id="wait" hidden><span class="spinner"></span><strong id="status">正在连接…</strong><p id="progress"></p><button id="cancel">取消并返回</button></div>
@@ -59,7 +68,8 @@
 <p class="privacy" id="localInfo">单人模式仅在本机读取游戏。想和好友玩，在游戏主菜单点「切换模式」即可返回这里。</p>
 <p class="privacy" id="netInfo" hidden>只与可信好友连接。PeerJS 和 Cloudflare STUN 协助建立连接，双方可能看到彼此的网络地址。游戏代码和所需素材会在两位玩家之间按需传输。</p>
 </section></div>
-<footer><span>非官方个人试玩 · 不含原作文件</span><a href="./RiderLink.html?v=5" download="骑刃王-好友直连.html" id="download">下载单人＋联机版 2.0 ↓</a><span>无需注册或登录 · 原文件不会上传到 GitHub</span></footer>
+<footer><span>非官方个人试玩 · 不含原作文件</span><a href="./RiderLink.html?v=6" download="骑刃王-好友直连.html" id="download">下载单人＋联机版 3.0 ↓</a><span>无需注册或登录 · 原文件不会上传到 GitHub</span></footer>
 </main>
 <div id="play" hidden></div>
+<dialog id="pit" aria-labelledby="pitTitle"><div class="fit top"><h2 id="pitTitle"></h2><button id="pitClose">关闭　×</button></div><div id="pitBody"></div><div role="status" id="pitTip"></div></dialog>
 </body></html>

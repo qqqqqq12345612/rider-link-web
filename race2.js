@@ -26,8 +26,8 @@ function installRaceTech({data,can,reward,hint}){
    if(c.skid){c.skid=false;c.driftTime=0}
    hint(s,'紧急制动');
  }
- function input(c,k){
-   if(!advanced()||!live()||!human(c))return;
+ function input(c,k,bot=false){
+   if(!advanced()||!live()||(!bot&&!human(c)))return;
    const s=data(c),b=body(c);
    if(k==='KeyS'){
      if(s.limit||s.jet||s.dash||s.pressed||s.thrust||b.perfect||

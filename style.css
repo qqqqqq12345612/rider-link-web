@@ -39,3 +39,37 @@ footer a{display:inline-block;padding:5px 0;color:#8fefd1;text-underline-offset:
 @media(max-width:390px){.card{padding:16px 12px}[role=tab]{font-size:14px;padding-inline:2px}[role=tablist]{gap:2px}}
 @media(max-height:585px) and (min-width:761px){header{height:56px}.layout{padding:14px 0}.card{padding:16px 20px}.track{max-width:300px}.intro p{margin:4px 0}h1{font-size:60px}}
 
+
+/* 3.0 dealership */
+body:before{background:radial-gradient(ellipse at 23% 60%,#164052a6,transparent 53%),radial-gradient(ellipse at 94% 10%,#1e3458,transparent 65%),repeating-linear-gradient(123deg,#20384b55 0 1px,transparent 1px 84px),#070f1b}
+main{width:min(1170px,91vw)}header{height:72px}header nav,.actions,.fit,.presets,#brains,.skillRow{display:flex;gap:10px;align-items:center}
+header nav button,.actions button,#pit button{font-size:14px;font-weight:bold;padding:9px 15px;border:1px solid #59718a;background:#172739;color:#e5f4ff}
+header nav button{background:#0b152290}header nav span,.actions span{color:#8bdac9;font-size:12px;font-weight:500}
+.layout{grid-template-columns:1fr min(492px,49%);gap:6%;padding:clamp(18px,4vh,50px) 0;align-items:center}
+h1{font-size:clamp(48px,5.65vw,86px);margin:10px 0 16px;letter-spacing:.04em}
+.mechanism{max-width:490px;margin:0 0 15px;filter:drop-shadow(0 12px 22px #00eed321)}.mechanism svg{width:100%;display:block;overflow:visible}
+.rotor{transform-origin:0 0;animation:pivot 44s infinite linear}@keyframes pivot{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.rotor{animation:none}}
+.actions button{background:#112533cc}.actions #garageBtn{color:#ffcc85;border-color:#b08b5d}.actions span{margin-left:12px}
+.ruleChoices{gap:6px}.ruleChoices button{font-size:14px;white-space:nowrap}.ruleChoices #peak[aria-pressed=true],#pit #fit{background:linear-gradient(115deg,#90f6de,#46cab9);color:#09212b;border-color:#60ead3}
+#brains{color:#c9dfea;margin:12px 0}#brains label{flex:1;margin:0;display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:4px}
+#brains select{width:65%;font-size:13px;padding:6px}
+#pit{background:linear-gradient(130deg,#182c42,#0b1422);border:1px solid #405873;color:#eef7ff;width:min(660px,94vw);padding:22px 25px;border-radius:16px;max-height:92dvh;box-shadow:0 26px 85px #030711c9}
+#pit::backdrop{background:#030b18c4;backdrop-filter:blur(9px)}#pitBody{max-height:68dvh;overflow:auto;padding-right:7px}
+#pit h2,#pit h3{margin:0;letter-spacing:.05em}#pit h3{margin-top:14px;font-size:17px}
+#pit .top{margin:0 0 18px}#pit .fit,.skillRow,.switch,.budget{display:flex;align-items:center;justify-content:space-between}
+.presets button{flex:1}#pit [aria-pressed=true]{border-color:#f9bc66;background:#463324;color:#ffd697}
+#pit .budget{margin:14px 0 2px;font-size:14px}#pit progress{width:100%;height:8px;accent-color:#71e6ce;display:block}
+.parts,.records{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin:8px 0 18px}
+.parts label{margin:0;padding:12px 0 8px;border-bottom:1px solid #465a6a88}.parts span{display:inline-block;width:26%;color:#f2f8ff;font-weight:bold}
+.parts select{width:74%;font-size:14px}
+#pit small{display:block;float:none;color:#adc4d7;font-size:12px;margin-top:6px}
+#pit .fine,#pit #perk,#matches{font-size:13px;color:#c0d4e5}
+#pit #perkName{color:#ffcf86}#pitTip{color:#ffbc82;font-size:14px}
+#pit button:disabled{opacity:.42;cursor:not-allowed}.records{grid-template-columns:repeat(4,1fr);gap:7px}
+.records div{background:#0b1626;border:1px solid #384d60;padding:9px 10px;border-radius:8px}.records strong{color:#8aeed6;font-size:19px}
+#matches{margin:14px 0 20px}#matches details{padding:7px 0;border-bottom:1px solid #40506b}#matches summary{cursor:pointer;color:#ffd69f}
+.switch{padding:10px 0;border-bottom:1px solid #415367}.switch input{width:18px;height:18px;accent-color:#82e5cf}
+@media(max-width:920px){.layout{gap:3%}.actions{flex-wrap:wrap}.card{padding:20px}.ruleChoices button{font-size:12px}.ruleChoices svg{display:none}}
+@media(max-width:760px){.layout{display:flex;flex-direction:column;align-items:stretch;gap:14px}.actions{margin-top:9px}.mechanism,.intro h1,.intro p,header nav span{display:none}header{height:62px}header b{font-size:17px;letter-spacing:0}header nav button,.actions button{font-size:12px;padding:7px 10px}header nav{gap:4px}.intro{display:block}.actions{justify-content:space-between;margin:0}.ruleChoices{display:grid;grid-template-columns:1fr 1fr}.ruleChoices button{font-size:14px}#brains label{display:block}#brains select{width:100%}#pit{padding:13px}.parts,.records{grid-template-columns:1fr 1fr;gap:0 10px}#pit button{font-size:12px;padding:8px}#pit .parts span,#pit .parts select{width:100%}#pit select{font-size:12px;padding:6px 2px}#pit small{font-size:11px}.records{gap:5px}}
+@media(min-width:761px) and (max-height:820px){.layout{padding:16px 0}.mechanism{max-width:385px}header{height:60px}.card{padding:18px 24px}.row{margin:9px 0}.card p{margin:5px 0}#brains{margin:8px 0}.intro p{margin:8px 0}footer{padding:9px 0}}

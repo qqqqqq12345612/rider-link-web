@@ -50,3 +50,16 @@
 @media(max-height:620px){#rr .rrSide{padding:14px;margin-right:2vw;width:min(410px,70vw)}#rr .rrHeader{display:none}#rr h1{font-size:1.45em;margin:0}#rr p{margin:3px 0 6px;line-height:1.35}#rrInvite img{width:92px;height:92px}#rr label,.rrRow.title{margin-top:2px!important}#rrPeers{gap:3px;margin:5px 0}#rr .primary{margin:6px 0}#rr :is(button,input,select){height:2.4em}}
 @media(max-width:620px) and (orientation:portrait){#rr{align-items:flex-end;justify-content:center}#rr .rrSide{width:96vw;max-height:83dvh;margin:0 0 2vh}#rr input{font-size:16px}#rrRace{font-size:10px}}
 
+
+#rr .rrSide{width:min(472px,92vw);padding:clamp(13px,2.3vh,24px)}
+#rrGarage{display:flex;align-items:center;gap:9px;margin-top:9px;font-size:.89em;color:#a5f4e0}
+#rr #rrTune{height:2.45em;font-size:1em;flex:none;color:#ffd08b}
+#rrMore{margin-top:10px;padding:7px 10px;background:#0a111fc9;border:1px solid #8597be4d;border-radius:6px;font-size:.92em}
+#rrMore summary{cursor:pointer;color:#ffd396;line-height:1.7}
+#rrOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+#rrOptions label:first-child{grid-column:1/-1}
+#rr #rrLoadouts{font-size:.95em;color:#96ded8;line-height:1.6}
+#rrRace #rrStats{background:none;padding:0;border:none;cursor:pointer;font:inherit}
+#rrDetail{position:absolute;bottom:115%;left:50%;transform:translateX(-50%);background:#0a1a29ed;color:#b4ffed;padding:8px 12px;border-radius:5px;font:500 12px/1.7 "Microsoft YaHei",sans-serif;white-space:pre-wrap;width:260px}
+#rrDetail[hidden]{display:none!important}
+@media(max-height:660px){#rr .rrSide{padding:12px}#rrMore{margin-top:6px;padding:4px 9px}}

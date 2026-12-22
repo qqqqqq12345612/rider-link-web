@@ -1,7 +1,48 @@
 'use strict';
 window.installRiderRoom=function(){
  const el=k=>document.getElementById('rr'+k);
- const port=parent.riderPort;
+ const port=parent.riderPort,book=parent.riderCatalog();
+ let outfit=port.setup.kit,onlineTimer=null;
+ const modes=[
+  ['Preset','快捷规则',['标准竞技','无限氮气','极限碰撞','随机娱乐','自由练习','自定义']],
+  ['wins','赛制',['单局','三局两胜','五局三胜','七局四胜'],[1,2,3,4]],
+  ['life','耐久',['标准','50%','150%','200%'],[1,.5,1.5,2]],
+  ['gas','氮气',['标准','快速恢复','无限'],[1,2,0]],
+  ['ult','绝招',['开启','快速充能','关闭'],[1,2,0]],
+  ['mods','战车改装',['允许','禁止'],[1,0]],
+  ['maps','场地安排',['指定','随机','轮换'],[0,1,2]],
+  ['damage','伤害',['标准','0.5 倍','1.5 倍','2 倍'],[1,.5,1.5,2]],
+  ['push','击退',['标准','弱','强','极强'],[1,.7,1.3,1.6]],
+  ['traps','升板与铁桩',['开启','关闭'],[1,0]],
+  ['cars','选车规则',['自由','随机','禁止同款'],[0,1,2]]];
+ const fields=modes.slice(1);
+ for(const [k,label,labels,values] of modes){
+   const l=document.createElement('label');l.textContent=label;
+   const select=document.createElement('select');select.id='rr'+k;
+   labels.forEach((n,i)=>select.add(new Option(n,values?values[i]:i)));
+   if(!values)select.lastElementChild.disabled=true;
+   l.append(select);el('Options').append(l);
+ }
+ const presets=[{}, {gas:0},{damage:1.5,push:1.6},{maps:1,cars:1},{gas:0,ult:2,damage:.5,life:2,traps:0}].map(book.rules);
+ const custom=()=>Object.fromEntries(fields.map(([k])=>[k,Number(el(k).value)]));
+ function rulesUI(self){
+   const disable=seat!==0||self.ready||room.stage!=='waiting';
+   const peak=room.ruleset===3,r=room.custom;
+   fields.forEach(([k])=>{el(k).value=r[k];el(k).disabled=disable||k==='mods'&&!peak||k==='gas'&&!room.ruleset});
+   const chosen=presets.findIndex((p,i)=>fields.every(([k])=>r[k]===p[k])&&(i===4?room.duration===0:room.duration!==0));
+   el('Preset').value=chosen<0?5:chosen;el('Preset').disabled=disable;
+   el('Summary').textContent='房间规则　·　'+el('wins').selectedOptions[0].text+'　/　'+el('Preset').selectedOptions[0].text;
+   el('Garage').hidden=!peak;el('Slot').disabled=self.ready||r.cars===1;el('Stage').disabled=disable||r.maps===1;
+   el('Tune').disabled=self.ready||!r.mods;
+   const who=book.skills[onlineVehicles[self.slot]];
+   el('Ability').textContent=who[1]+(r.mods?'　·　'+book.cost(self.kit)+' / 100 点':'　·　原厂');
+   el('Ability').title=who[2];el('Loadouts').hidden=!peak;
+   el('Loadouts').textContent=room.people.map((p,i)=>{
+     if(!p)return '';
+     const s=book.skills[onlineVehicles[p.slot]];
+     return (i===seat?'你':'对方')+' · '+s[1]+'　'+s[2]+'　'+(r.mods?book.cost(p.kit)+' 点':'原厂');
+   }).filter(Boolean).join('　/　');
+ }
  let room=null,seat=-1,code='',match='',inRoom=false,net=true,peerHere=false;
  let lobby=true,connecting=false,blocked=false,disconnected=0,finished=null,active=false,saved=null,latency=0;
  let index=0,preparing=false,chosen=0,chosenBefore=0,serial=0,remaking=false;
@@ -69,12 +110,12 @@ window.installRiderRoom=function(){
    el('Slot').value=self.slot;el('Stage').value=room.track;el('Seconds').value=room.duration;
    el('Mode').value=String(room.ruleset);
    el('Mode').dataset.turbo=room.ruleset?'yes':'no';
-   el('Ease').hidden=room.ruleset!==2;
+   el('Ease').hidden=room.ruleset<2;
    el('Assist').checked=self.assist;el('Assist').disabled=self.ready||room.stage!=='waiting';
    el('Mode').disabled=el('Stage').disabled=el('Seconds').disabled=seat!==0||self.ready||room.stage!=='waiting';
    el('Boost').hidden=!room.ruleset;
-   el('Boost').textContent=turbo.profile(onlineVehicles[self.slot]).label+' · '+turbo.keyLabel()+(room.ruleset===2?' 氮气 · S 急刹 · 双击 A / D 侧闪':' 轻点冲刺 / 长按喷射 / 满氮双击');
-   el('Slot').disabled=self.ready;
+   el('Boost').textContent=turbo.profile(onlineVehicles[self.slot]).label+' · '+turbo.keyLabel()+(room.ruleset===3?' 氮气 · 2 蓄力 · 3 格挡 · 双击侧闪':room.ruleset===2?' 氮气 · S 急刹 · 双击 A / D 侧闪':' 轻点冲刺 / 长按喷射 / 满氮双击');
+   rulesUI(self);
    el('Invite').hidden=seat!==0||!!room.people[1];
    el('Info').textContent=!room.people[1]?'把上面的链接私发给一位好友，双方都准备后自动开赛。':'双方准备后自动开赛。'+(seat?'模式、场地和时长由房主选择。':'变更规则后，好友需重新准备。');
    el('Ready').textContent=self.ready?'已准备 · 点击取消':'准备比赛';
@@ -106,6 +147,15 @@ window.installRiderRoom=function(){
  function receive(d){
    if(Array.isArray(d)){frame(d);return}
    switch(d.type){
+    case 'hint':msg(d.message);break;
+    case 'offline':{
+      blocked=true;held.clear();pending.length=0;
+      const start=Date.now();
+      const paint=()=>wait('直连暂时中断','已暂停对战，正在重连 · 席位保留 '+Math.max(0,Math.ceil(30-(Date.now()-start)/1000))+' 秒');
+      clearInterval(onlineTimer);paint();onlineTimer=setInterval(paint,500);break;
+    }
+    case 'online':
+      clearInterval(onlineTimer);blocked=false;wait('');msg('已恢复连接');pump();break;
     case 'seat':
      inRoom=true;seat=d.seat;code=d.code;gate();msg('');break;
     case 'room':
@@ -116,10 +166,11 @@ window.installRiderRoom=function(){
     case 'score':
      if(d.id===match&&pvp&&!pvp.confirmed){
        active=false;pvp.confirmed=true;packets.length=0;held.clear();
-       settle(d.winner,finished?.label||'本局结束');series.wins=d.wins.slice();series.done=d.wins.some(v=>v>=2);
+       settle(d.winner,finished?.label||'本局结束');series.wins=d.wins.slice();series.done=d.wins.some(v=>v>=room.custom.wins);
        el('Race').hidden=true;wait('');
      }break;
     case 'abort':
+     clearInterval(onlineTimer);
      blocked=false;disconnected=0;resetPlay();drawRoom();msg(d.message);break;
    }
  }
@@ -127,7 +178,11 @@ window.installRiderRoom=function(){
    const ms=v=>v===null?'测速中':(v<1?'<1':Math.round(v))+' ms';
    const m=link.metrics();
    const t='直连 '+ms(m.direct);
-   el('Stats').textContent=(room?.ruleset===2?'2.0':code)+' · '+(seat===0?'主':'客')+' · '+t+(m.operation==null?'':' · 操作 '+ms(m.operation))+(fps?' · '+fps+' FPS':'');
+   el('Stats').textContent=(room?.ruleset===3?'3.0':room?.ruleset===2?'2.0':code)+' · '+(seat===0?'主':'客')+' · '+t+(m.operation==null?'':' · 操作 '+ms(m.operation))+(fps?' · '+fps+' FPS':'');
+   if(!el('Detail').hidden){
+     const v=port.diagnose(),issue=v.loading?'正在加载素材':fps&&fps<42?'帧率偏低，建议调低画质':m.direct>140?'网络延迟较高':v.jitter>38?'网络有波动':'连接稳定';
+     el('Detail').textContent=t+' · 抖动 '+ms(v.jitter)+'\n操作 '+ms(m.operation)+' · '+fps+' FPS\n'+(v.bulk?'独立素材通道':'共用传输通道')+' · '+issue;
+   }
    el('Stats').style.color=m.direct>140?'#ffc377':'#9aeedb';
    el('Path').hidden=!peerHere;el('Path').dataset.direct='yes';
    el('Path').textContent=t+'　·　浏览器点对点　·　'+port.quality();
@@ -138,7 +193,7 @@ window.installRiderRoom=function(){
    held.clear();packets.length=0;panel(false);wait('');el('Race').hidden=true;
    if(!saved){saved={...config};chosenBefore=venueId}
    pvp=null;
-   Object.assign(config,{seconds:d.duration,level:1,short:false,assist:false,breakApart:false,charge:.62,hitStop:.036,cinema:2.32,wind:.25});
+   Object.assign(config,{seconds:d.duration||3600,level:1,short:false,assist:false,breakApart:false,charge:.62,hitStop:.036,cinema:2.32,wind:.25});
    const fill=()=>{
      if(seq!==serial)return;
      if(platformLoader.needCars(d.slots,fill,()=>send({type:'abort'})))return;
@@ -148,10 +203,10 @@ window.installRiderRoom=function(){
    function commit(){
      if(seq!==serial)return;
      displayVenue(d.track);mountLineup(0,d.slots);mode='duel';
-     turbo.configure(d.ruleset,d.assists);
+     summit.configure(d);turbo.configure(d.ruleset,d.assists);
      pvp={seat,raw:seat,modeName:'好友对战',kind:'friend',hostTick:0,confirmed:false,
        pads:[0,1].map(()=>({keys:new Set(),edges:new Set(),hintTime:0}))};
-     if(d.round===1)series=blankSeries();
+     if(d.round===1||!series)series=blankSeries();
      series.wins=d.wins.slice();series.done=false;
      begin(false,0,d.round>1,true);
      camYaw=seat?Math.PI:0;camera.position.set(0,6,(seat?1:-1)*(GRID+11));camera.lookAt(0,1,0);
@@ -165,11 +220,11 @@ window.installRiderRoom=function(){
    link.appliedKey(n);
    const id=Math.abs(n)>32?1:0,c=cars[id],k=ARENA_KEYS[(Math.abs(n)-1)%32],p=pad(id);
    if(!k)return;
-   if(k==='CancelAll'){turbo.release(c,true);p.keys.clear();p.edges.clear();cancelRush(c);cancelDrift(c);stopMotor(c,true);return}
+   if(k==='CancelAll'){summit.release(c,true);turbo.release(c,true);p.keys.clear();p.edges.clear();cancelRush(c);cancelDrift(c);stopMotor(c,true);return}
    if(k==='CancelRush'){cancelRush(c);return}
    if(k==='CancelDrift'){cancelDrift(c);return}
    if(k==='AirOff'){c.waveLatch=false;cutWave(c);return}
-   if(n<0){p.keys.delete(k);if(k==='KeyK')turbo.release(c,false);if(k==='AirHold'&&!c.waveLatch)cutWave(c);return}
+   if(n<0){p.keys.delete(k);if(k==='Digit2')summit.release(c,false);if(k==='KeyK')turbo.release(c,false);if(k==='AirHold'&&!c.waveLatch)cutWave(c);return}
    if((state==='count'&&!allowedDuringCount(k))||p.keys.has(k))return;
    p.keys.add(k);
    if(live()&&contestInput(k,id))return;
@@ -194,7 +249,7 @@ window.installRiderRoom=function(){
    }
  }
  function signature(){
-   return [Math.round(clock*100),liftTick,...cars.flatMap(c=>[c.p.x,c.p.y,c.p.z,c.v.x,c.v.z,c.a,c.hp,c.cell,c.en].map(v=>Math.round(v*100)))].join('/')+turbo.signature();
+   return [Math.round(clock*100),liftTick,...cars.flatMap(c=>[c.p.x,c.p.y,c.p.z,c.v.x,c.v.z,c.a,c.hp,c.cell,c.en].map(v=>Math.round(v*100)))].join('/')+turbo.signature()+summit.signature();
  }
  function pump(){
    if(!pvp||!active||blocked||finished)return;
@@ -251,7 +306,15 @@ window.installRiderRoom=function(){
   },
   entryStatus(){},voteEntry(){}
  };
- const choose=()=>send({type:'pick',slot:+el('Slot').value,track:+el('Stage').value,duration:+el('Seconds').value,ruleset:+el('Mode').value,assist:el('Assist').checked});
+ const choose=()=>send({type:'pick',slot:+el('Slot').value,track:+el('Stage').value,duration:+el('Seconds').value,ruleset:+el('Mode').value,assist:el('Assist').checked,kit:outfit,custom:custom()});
+ el('Stats').onclick=()=>{el('Detail').hidden=!el('Detail').hidden;stats()};
+ el('Tune').onclick=()=>port.garage(a=>{outfit=a;choose()});
+ el('Preset').onchange=()=>{
+   const i=+el('Preset').value;
+   if(i===1&&el('Mode').value==='0')el('Mode').value='3';
+   fields.forEach(([k])=>el(k).value=presets[i][k]);el('Seconds').value=i===4?'0':'90';choose();
+ };
+ for(const [k] of fields)el(k).onchange=choose;
  for(const key of ['Slot','Stage','Seconds','Mode','Assist'])el(key).onchange=choose;
  el('Ready').onclick=()=>{platformLoader.unlock();send({type:'ready',ready:!room.people[seat].ready})};
  el('Leave').onclick=el('Out').onclick=()=>leave('已退出房间。');

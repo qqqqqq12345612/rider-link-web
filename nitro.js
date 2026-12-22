@@ -1,5 +1,5 @@
 // Injected into the verified local game. All gameplay timers count physics steps (120 Hz).
-function installTurbo(advancedInit){
+function installTurbo(advancedInit,peak){
  const types=[
   ['均衡型',0xff572c,1,1,1,1,1],
   ['爆发型',0xb441ff,1.27,1,1,1,1],
@@ -18,7 +18,7 @@ function installTurbo(advancedInit){
  function data(c){
    let s=states.get(c);
    if(!s){
-     s={fuel:100,pressed:false,age:0,jet:false,dash:0,limit:0,cool:0,combo:0,bank:0,near:0,edgeLock:false,
+     s={fuel:peak?.active()?peak.of(c).cap:100,pressed:false,age:0,jet:false,dash:0,limit:0,cool:0,combo:0,bank:0,near:0,edgeLock:false,
         notice:'',noticeTime:0,thrust:0,flash:0,car:profile(vehicleId(c))};
      states.set(c,s);
    }
@@ -29,20 +29,23 @@ function installTurbo(advancedInit){
  function reward(c,n,title){
    if(!enabled||demo)return;
    const s=data(c);
-   if(s.limit||s.fuel>=100)return;
-   s.fuel=Math.min(100,s.fuel+n);hint(s,title+' +'+n);
+   peak?.trick(c,title);
+   const cap=peak?.active()?peak.of(c).cap:100;
+   if(s.limit||s.fuel>=cap)return;
+   s.fuel=Math.min(cap,s.fuel+n);hint(s,title+' +'+n);
  }
  const tech=advancedInit({data,can,reward,hint});
- tech.configure(parent.riderPort.ruleset===2,[parent.riderPort.assist]);
+ tech.configure(parent.riderPort.ruleset>=2,[parent.riderPort.assist]);
  function press(c){
    if(!enabled||!live()||demo)return;
    if(tech.advanced()&&(tech.body(c).brake||pad(c.id).keys.has('KeyS')))return;
    const s=data(c);
+   if(peak?.active()&&peak.stage(c))return;
    if(s.pressed||s.cool||s.limit)return;
    if(!can(c)){hint(s,'暂不可用');return}
    s.pressed=true;s.age=0;
    if(s.combo){
-     s.fuel=s.combo=s.dash=0;s.limit=360;s.flash=3;
+     s.fuel=s.combo=s.dash=0;s.limit=360;s.flash=3;if(peak)peak.of(c).counts.boosts++;
    }
  }
  function release(c,cancel){
@@ -51,9 +54,10 @@ function installTurbo(advancedInit){
    s.pressed=false;s.jet=false;
    if(cancel){s.combo=0;return}
    if(!tap||!live()||demo||s.limit||s.cool||s.dash||!can(c))return;
-   if(s.fuel<20){hint(s,'冲刺需要 20%');return}
-   s.combo=s.fuel>=100?32:0;
-   s.fuel-=20;s.dash=29;s.flash=1;
+   const cost=20*(peak?.active()?peak.of(c).drain:1);
+   if(s.fuel<cost){hint(s,'冲刺需要 '+Math.ceil(cost)+' 氮气');return}
+   s.combo=s.fuel>=(peak?.active()?peak.of(c).cap:100)?32:0;
+   s.fuel-=cost;s.dash=29;s.flash=1;
  }
  function step(){
    if(!enabled||demo||!live())return;
@@ -75,13 +79,14 @@ function installTurbo(advancedInit){
      }else if(s.pressed&&s.age>=18&&!s.cool&&can(c)&&s.fuel>0){
        if(!s.jet)s.flash=2;
        s.thrust=2;s.jet=true;
-       s.fuel=Math.max(0,s.fuel-15*DT*s.car.drain);
+       s.fuel=Math.max(0,s.fuel-15*DT*s.car.drain*(peak?.active()?peak.of(c).drain:1));
        if(s.fuel<1e-6){s.fuel=0;s.pressed=s.jet=false}
      }else{
        s.jet=false;
-       if(!c.falling)s.fuel=Math.min(100,s.fuel+3*DT);
+       if(!c.falling)s.fuel=peak?.active()?Math.min(peak.of(c).cap,s.fuel+3*DT*peak.bank(c)):Math.min(100,s.fuel+3*DT);
      }
-     if(!pvp&&mode!=='practice'&&(c.seat??c.id)!==0&&!s.bank&&!s.cool&&!s.thrust&&s.fuel>=20&&can(c)&&c.speed>11&&edgeGap(c.p)>15){
+     peak?.after(c);
+     if(!peak?.active()&&!pvp&&mode!=='practice'&&(c.seat??c.id)!==0&&!s.bank&&!s.cool&&!s.thrust&&s.fuel>=20&&can(c)&&c.speed>11&&edgeGap(c.p)>15){
        const d=opponentOf(c)?.p.clone().sub(c.p);
        if(d&&d.length()>19&&d.normalize().dot(front(c.a))>.966){
          s.fuel-=20;s.dash=29;s.bank=420;
@@ -99,11 +104,11 @@ function installTurbo(advancedInit){
    if(!s.thrust||!can(c)||act.acc<0||act.wind)return;
    // Equilibrium of the original double-W throttle with its exponential drag.
    const base=32*pace*DRIVE.surgeRatio*dt/Math.expm1(1.48*dt);
-   const target=base*(s.thrust===3?2:s.thrust===2?1.5:1.22)*s.car.top;
+   const target=base*(s.thrust===3?(peak?.active()&&peak.of(c).second?2.5:2):s.thrust===2?1.5:1.22)*s.car.top*(peak?.active()?peak.of(c).top:1);
    const current=c.v.dot(forward);
    // Compensate for the stock high-speed drag, including when K is held without W.
    const force=s.thrust===1?205*s.car.kick:s.thrust===3?235*pace:154*pace;
-   c.v.addScaledVector(forward,Math.max(0,Math.min(target-current,force*dt)));
+   c.v.addScaledVector(forward,Math.max(0,Math.min(target-current,force*dt*(peak?.active()?peak.power(c):1))));
  }
  function steering(c,speed){
    const s=data(c);
@@ -131,7 +136,7 @@ function installTurbo(advancedInit){
  function tint(c,j){
    const color=j.material.uniforms.tint.value;
    if(!j.userData.stockTint)j.userData.stockTint=color.clone();
-   if(intensity(c))color.setHex(data(c).car.tint);
+   if(peak?.active()&&peak.of(c).second)color.setHex(0xff4435);else if(intensity(c))color.setHex(data(c).car.tint);
    else color.copy(j.userData.stockTint);
  }
  // The visual layer samples the simulation. It never writes to velocity or the game's RNG.
@@ -234,7 +239,7 @@ function installTurbo(advancedInit){
    panel.hidden=false;
    streaks.hidden=!focused||!kind||!showHUD;
    if(!streaks.hidden)streaks.style.opacity=String(.88*scale);
-   if(focused&&!paused)trail(c,dt,kind===3);
+   if(focused&&!paused&&parent.riderPort.fx?.trails!==false)trail(c,dt,kind===3);
    else if(after.length)clearTrail();
    if(s.flash){
      if(focused&&audioOn){
@@ -243,8 +248,8 @@ function installTurbo(advancedInit){
      }
      s.flash=0;
    }
-   const pct=Math.floor(s.fuel+1e-7);
-   const message=s.limit?'极限超频 '+(s.limit*DT).toFixed(1)+'s':s.cool?'冷却 '+(s.cool*DT).toFixed(1)+'s':
+   const pct=Math.floor(s.fuel*100/(peak?.active()?peak.of(c).cap:100)+1e-7);
+   const message=s.limit?(peak?.active()&&peak.of(c).second?'二段超频 ':'极限超频 ')+(s.limit*DT).toFixed(1)+'s':s.cool?'冷却 '+(s.cool*DT).toFixed(1)+'s':
      kind===1?'瞬间冲刺':kind===2?'持续喷射':s.noticeTime?s.notice:pct===100?'满氮 · 双击超频':s.car.label;
    const textKey=message+'/'+pct+'/'+kind+'/'+keyLabel()+'/'+touch;
    if(last!==textKey){
@@ -254,10 +259,10 @@ function installTurbo(advancedInit){
      button.textContent=touch?'氮气':keyLabel()+'  冲刺 / 长按喷射';
    }
  }
- return {tech,configure(value,assists){enabled=value>0;tech.configure(value===2,assists)},get enabled(){return enabled},profile,keyLabel,
-   bind(reverse){hotkey=['KeyK','KeyR','KeyT','KeyP',...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',l=>'Key'+l),...Array.from('0123456789',l=>'Digit'+l)].find(k=>!reverse.has(k))||'KeyK'},
-   key(k){return enabled&&k===hotkey?'KeyK':undefined},
+ return {tech,configure(value,assists){enabled=value>0;tech.configure(value>=2,assists)},get enabled(){return enabled},profile,keyLabel,
+   bind(reverse){hotkey=['KeyK','KeyR','KeyT','KeyP',...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ',l=>'Key'+l),...Array.from('0123456789',l=>'Digit'+l)].find(k=>!reverse.has(k))||'KeyK';peak?.bind(reverse,hotkey)},
+   key(k){return enabled&&k===hotkey?'KeyK':peak?.key(k)},
    data,step,press,release,reward,apply,steering,impact,signature,intensity,tint,view,
-   lens(){return enabled?scale*8:0}
+   lens(){return enabled&&parent.riderPort.fx?.fov!==false?scale*8:0}
  };
 }
