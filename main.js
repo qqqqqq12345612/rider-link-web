@@ -13,7 +13,8 @@ async function component(n){
 }
 let spec=component('index.json').catch(()=>null);
 async function gameSpec(){return (await spec)||(spec=await component('index.json'))}
-const library=gameLibrary({el,say,validate:async file=>{
+const online=!window.riderBundle;
+const library=online?null:gameLibrary({el,say,validate:async file=>{
  const t={file,spec:await gameSpec()};
  await verifyBytes(await fromDisk(t,':first'),t.spec.top);
  await verifyBytes(await fromDisk(t,':last'),t.spec.tail);
@@ -41,9 +42,9 @@ el('dismiss31').onclick=()=>clearDock();
 el('previewBtn').onclick=()=>{if(task?.dock&&task.visible){document.body.classList.remove('dock31');el('play').removeAttribute('style');el('main').hidden=true;task.dock=false;window.riderPort.dock=false;el('play').querySelector('iframe').contentWindow.opt31?.undock();return}if(!task){mode('solo');inspect=true;el('start').click();inspect=false}};
 const tabs=['solo','make','join'];
 const intro=[
- ['本地模式　 /　无需开房','单人游玩',el('summary').textContent,'开始单人游戏　→'],
+ [online?'在线直玩　 /　无需开房':'本地模式　 /　无需开房','单人游玩',el('summary').textContent,'开始单人游戏　→'],
  ['1 对 1　 /　自定义赛制','创建房间','创建房间后把邀请链接发给一位好友。对方点开就能加入，无需下载游戏。','创建好友房间　↗'],
- ['1 对 1　 /　好友直连','加入好友','粘贴房主发来的完整邀请链接。有相同版本的游戏文件时，可以选中它来缩短加载时间。','进入好友房间　↗']
+ ['1 对 1　 /　好友直连','加入好友',online?'粘贴完整的邀请链接，点击进入好友房间。游戏资源自动加载。':'粘贴房主发来的完整邀请链接。有相同版本的游戏文件时，可以选中它来缩短加载时间。','进入好友房间　↗']
 ];
 function inviteCode(s){
  try{
@@ -64,7 +65,7 @@ function mode(next){
  el('driver').hidden=solo;el('localInfo').hidden=!solo;el('netInfo').hidden=solo;
  el('asGuest').hidden=!guest;el('name').placeholder=guest?'好友':'房主';
  el('invHint').textContent=inviteCode(el('invite').value)?'已识别邀请，驾驶模式跟随房主。':'驾驶模式跟随房主，请粘贴完整链接。';
- library.render(guest);
+ library?.render(guest);
 }
 let driveMode=3;
 const driveTabs=['classic','nitro','pro','peak'];
@@ -96,7 +97,7 @@ function finish(message){
  const t=task;task=null;
  if(t){
    document.body.classList.remove('dock31');el('play').removeAttribute('style');
-   t.leaving=true;retire(t);clearTimeout(t.limit);
+   t.leaving=true;t.releaseWeb?.();retire(t);clearTimeout(t.limit);
    tabs.forEach(k=>el(k).disabled=false);
    try{t.worker?.terminate();t.peer?.destroy()}catch{}
    if(t.io)cancelIO(t,'房间已结束');
@@ -233,13 +234,13 @@ function priority32(t,key,work){
 }
 function read(t,key){
  guard(t);
- if(t.file){
+ if(t.file||t.web){
    if(!t.local)t.local=new Map();
    if(t.local.has(key)){
      const v=t.local.get(key);t.local.delete(key);t.local.set(key,v);return v;
    }
-   // Deduplicate in-flight disk and base64 work. Count decoded bytes, not files.
-   const v=fromDisk(t,key);
+   // Deduplicate asset reads and limit memory by the decoded byte count.
+   const v=t.web?t.web(key):fromDisk(t,key);
    t.local.set(key,v);
    v.then(bytes=>{
       if(task!==t)return;
@@ -307,7 +308,7 @@ function launch(t,html,files){
      let total=t.memory||0;if(t.kept)for(const len of t.kept.values())total+=len;
      return {read:+((t.bytes32||0)/1048576).toFixed(1),kept:+(total/1048576).toFixed(1)}
    },
-   local:!!t.file,dock:t.dock,smart:t.level===4,timing:k=>{
+   local:!!t.file||!!(t.web&&!navigator.connection?.saveData),dock:t.dock,smart:t.level===4,timing:k=>{
      if(task!==t||t.visible)return;
      (t.timeline??={})[k]=Math.round(performance.now()-t.init32);
      const step={models:[.84,'正在准备出场车型'],pose:[.86,'正在编译当前镜头'],shaders:[.93,'正在绘制第一帧'],body:[.55,'正在生成战车模型和展台'],scene:[.8,'正在初始化材质与光照'],menu:[1,'准备就绪']}[k];
@@ -355,12 +356,13 @@ function launch(t,html,files){
    };
  }
  el('wait').style.setProperty('--loaded',.4);
- const page=window.patchRider(html,n=>files[n],true,t.solo);
+ let page=window.patchRider(html,n=>files[n],true,t.solo);
+ if(t.web)page=page.replaceAll('本地资源读取失败，请重试或检查安装包是否完整。','在线资源加载失败，请检查网络后点击重试。');
  frame.allow=t.solo?'fullscreen; autoplay':'fullscreen; autoplay; clipboard-write';
  frame.title=t.solo?'单人游玩':'好友对战';
- frame.srcdoc=t.solo?page:page.replace('setTimeout(()=>controller.abort(),16000)','setTimeout(()=>controller.abort(),220000)');
+ frame.srcdoc=t.solo&&!t.web?page:page.replace('setTimeout(()=>controller.abort(),16000)','setTimeout(()=>controller.abort(),220000)');
  el('play').replaceChildren(frame);
- status('正在装配战车',t.solo?'正在从本机读取战车和场地…':'保持页面在前台。加载时间取决于设备性能和房主的上传速度。');
+ status('正在装配战车',t.web?'正在加载展台、战车和赛场…':t.solo?'正在从本机读取战车和场地…':'保持页面在前台。加载时间取决于设备性能和房主的上传速度。');
 }
 el('start').onclick=async()=>{
  if(task?.dock&&task.visible)clearDock();
@@ -372,17 +374,30 @@ el('start').onclick=async()=>{
  const t=task={init32:performance.now(),solo,dock,preview:inspect,guest:asGuest,level:Number(el('level').value),ruleset:asGuest?0:driveMode,assist:el('assist').checked};
  tabs.forEach(k=>el(k).disabled=true);
  say('');el('form').hidden=true;el('wait').hidden=false;
- t.limit=setTimeout(()=>fail(t,solo?'装配超时。请检查原版文件和浏览器图形加速。':'装配超时。请检查网络和浏览器图形加速，重新开房。'),210000);
+ t.limit=setTimeout(()=>fail(t,online?'装配超时。请检查网络和浏览器图形加速，再试一次。':solo?'装配超时。请检查原版文件和浏览器图形加速。':'装配超时。请检查网络和浏览器图形加速，重新开房。'),210000);
  try{
-   status('正在检查版本','正在校验 r10 文件。');
-   t.file=await library.open(asGuest);
-   guard(t);
-   if(!asGuest&&!t.file)return fail(t,'请先选择电脑上已有的 r10 网页版 HTML 文件。');
+   status(online?'正在加载游戏':'正在检查版本',online?'正在连接在线资源…':'正在校验 r10 文件。');
+   if(!online){
+     t.file=await library.open(asGuest);
+     guard(t);
+     if(!asGuest&&!t.file)return fail(t,'请先选择电脑上已有的 r10 网页版 HTML 文件。');
+   }
    t.spec=await gameSpec();
    guard(t);
-   el('wait').style.setProperty('--loaded',.24);
-   const getCode=async()=>{const v=await Promise.all([verified(t,':first',t.spec.top),verified(t,':last',t.spec.tail)]);return v.join('')};
-   let code=t.file?await getCode():null;
+   el('wait').style.setProperty('--loaded',.15);
+   if(online){
+     t.web=await openRiderStream(t);
+     guard(t);
+     // Start the shared garage in parallel with the two runtime segments.
+     read(t,'packs/home.bin').catch(()=>{});
+   }
+   const getCode=async()=>{
+     const pair=t.web?await Promise.all([':first',':last'].map(k=>read(t,k).then(text)))
+                    :await Promise.all([verified(t,':first',t.spec.top),verified(t,':last',t.spec.tail)]);
+     return pair.join('');
+   };
+   let code=t.file||t.web?await getCode():null;
+   t.webReady=true;
    guard(t);
    if(solo)return launch(t,code,null);
    Object.assign(t,{id:invite?.id||'rl-'+token(),pass:invite?.pass||token(),
